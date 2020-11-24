@@ -373,6 +373,14 @@ function xmldb_iassign_upgrade ($oldversion) {
       if (!$dbman->field_exists($table, $field_submissionbehavior))
         $dbman->add_field($table, $field_submissionbehavior);
       
+      // Adding field to table iassign_statement:
+      $table = new xmldb_table('iassign_statement');
+
+      $field_store_all_submissions = new xmldb_field('store_all_submissions', XMLDB_TYPE_INTEGER, '10', XMLDB_UNSIGNED, XMLDB_NOTNULL, null, '0', null);
+
+      if (!$dbman->field_exists($table, $field_store_all_submissions))
+        $dbman->add_field($table, $field_store_all_submissions);
+
     }
 
   // log event -----------------------------------------------------
