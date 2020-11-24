@@ -20,7 +20,9 @@
         <FIELD NAME="author"         TYPE="int"  LENGTH="10"     NOTNULL="true" UNSIGNED="true" SEQUENCE="false" DEFAULT="0"   ENUM="false" COMMENT="id of the author of the iLM"             PREVIOUS="timemodified" NEXT="timecreated"/>
         <FIELD NAME="timecreated"    TYPE="int"  LENGTH="10"     NOTNULL="true" UNSIGNED="true" SEQUENCE="false" DEFAULT="0"   ENUM="false" COMMENT="Date of registration of iLM"             PREVIOUS="author"       NEXT="evaluate"/>
         <FIELD NAME="evaluate"       TYPE="int"  LENGTH="1"                     UNSIGNED="true" SEQUENCE="false" DEFAULT="0"   ENUM="false" COMMENT="iLM has automatic evaluator? 0-no/1-yes" PREVIOUS="timecreated"  NEXT="reevaluate"/>
-        <FIELD NAME="reevaluate"     TYPE="int"  LENGTH="1"      NOTNULL="true" UNSIGNED="true" SEQUENCE="false" DEFAULT="0"   ENUM="false" COMMENT="iLM has automatic reevaluator? 0-no/1-yes" PREVIOUS="timecreated"/>
+        <FIELD NAME="reevaluate"     TYPE="int"  LENGTH="1"      NOTNULL="true" UNSIGNED="true" SEQUENCE="false" DEFAULT="0"   ENUM="false" COMMENT="iLM has automatic reevaluator? 0-no/1-yes" PREVIOUS="timecreated"  NEXT="editingbehavior" />
+        <FIELD NAME="editingbehavior"     TYPE="int"  LENGTH="10"      NOTNULL="true" UNSIGNED="true" SEQUENCE="false" DEFAULT="0"   ENUM="false" COMMENT="Activity editing behavior" PREVIOUS="reevaluate"  NEXT="submissionbehavior" />
+        <FIELD NAME="submissionbehavior"     TYPE="int"  LENGTH="10"      NOTNULL="true" UNSIGNED="true" SEQUENCE="false" DEFAULT="0"   ENUM="false" COMMENT="Activity submission behavior" PREVIOUS="editingbehavior"/>
       </FIELDS>
       <KEYS>
         <KEY   NAME="primary"        TYPE="primary" FIELDS="id"/>

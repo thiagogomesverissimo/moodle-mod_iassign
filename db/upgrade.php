@@ -359,6 +359,19 @@ function xmldb_iassign_upgrade ($oldversion) {
       if (!$dbman->table_exists($table)) {
           $dbman->create_table($table);
       }
+
+      // Adding fields to table iassign_ilm.
+      $table = new xmldb_table('iassign_ilm');
+
+      $field_editingbehavior = new xmldb_field('editingbehavior', XMLDB_TYPE_INTEGER, '10', XMLDB_UNSIGNED, XMLDB_NOTNULL, null, '0', null);
+
+      if (!$dbman->field_exists($table, $field_editingbehavior))
+        $dbman->add_field($table, $field_editingbehavior);
+
+      $field_submissionbehavior = new xmldb_field('submissionbehavior', XMLDB_TYPE_INTEGER, '10', XMLDB_UNSIGNED, XMLDB_NOTNULL, null, '0', null);
+
+      if (!$dbman->field_exists($table, $field_submissionbehavior))
+        $dbman->add_field($table, $field_submissionbehavior);
       
     }
 
