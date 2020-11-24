@@ -2,7 +2,7 @@ iAssign version 2.1.70
 ------------------------
 
 By iMatica/iMath - free interactive tools for teaching-learning Math
-   Patricia Rodrigues <patricnet@ig.com.br>, Leônidas O. Brandão <leo@ime.usp.br>
+   Patricia Rodrigues <patricnet@ig.com.br>, Leônidas O. Brandão <leo@ime.usp.br>, Igor Félix <igormf@ime.usp.br>
 
 
 .: About iAssign :.

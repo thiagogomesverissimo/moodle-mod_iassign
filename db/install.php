@@ -123,7 +123,7 @@ function xmldb_iassign_install () {
       $newentry->timecreated = time();
       try {
         $DB->insert_record("iassign_ilm", $newentry, false);
-        $strInstalled_iLM += "\n" . '  <li>' . $record['name'] + ';' . $record['type'] . ';' . $record['version'] . ' </li>' . "\n";	  
+        $strInstalled_iLM .= "\n" . '  <li>' . $record['name'] . ';' . $record['type'] . ';' . $record['version'] . ' </li>' . "\n";	  
       } catch (Exception $e) {
         print "Error install.php: " . $e->getMessage() . "<br/>";
         $error = 1;
