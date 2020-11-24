@@ -1,0 +1,16 @@
+.cDiscos{
+  position: absolute;
+  margin-left: 90%;
+  margin-top: 2%;
+  height: 0.5%;
+  width: 2%;
+}
+
+.button{
+  position: absolute;
+  margin-left: 70%;
+  margin-top: 2%;
+  font-size: 80%;
+  width: 9%;
+  text-align: center;
+}
