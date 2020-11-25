@@ -301,7 +301,9 @@ class java implements ilm_handle {
           "iassign_statement" => $iassign_statement_activity_item->id // MOOC 2016
     ));
 
-    if (!isguestuser() && $iassign_statement_activity_item->type_iassign != 1) {
+    if (!isguestuser() && $iassign_statement_activity_item->type_iassign != 1 
+        && ($ilm->editingbehavior == 1 || ($ilm->editingbehavior == 0 && !in_array($_GET['action'], array('viewsubmission', 'view'))))) {
+
       $iassign .= " <input type='hidden' name='iLM_PARAM_ArchiveContent' value=''>\n";
       $iassign .= " <input type='hidden' name='iLM_PARAM_ActivityEvaluation' value=''>\n";
 
@@ -321,7 +323,12 @@ class java implements ilm_handle {
             get_string('message_submit_iassign', 'iassign') . "'>\n" . "</center>\n";
         }
       } // if (!isguestuser() && $iassign_statement_activity_item->type_iassign != 1)
-
+      elseif ($ilm->editingbehavior == 0) {
+      
+        $iassign .= "<center><br><a href=\"view.php?action=repeat&id=".$_GET['id']
+              ."&iassign_current=".$_GET['iassign_current']."\">
+                <input type='button' value='".get_string('repeat', 'iassign')."'></a></center>";
+      }
     $iassign .= "</form></center>\n\n";
     return $iassign;
     }
