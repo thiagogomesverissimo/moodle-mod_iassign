@@ -400,7 +400,7 @@ function xmldb_iassign_upgrade ($oldversion) {
         }
         if (($iassign->name == 'iFractions' && $iassign->type == 'HTML5')) {
           $updateentry->editingbehavior = 0;
-          $updateentry->submissionbehavior = 0;
+          $updateentry->submissionbehavior = 1;
         }
         if (($iassign->name == 'Risko' && $iassign->type == 'Java')) {
           $updateentry->editingbehavior = 1;

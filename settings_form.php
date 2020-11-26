@@ -201,11 +201,11 @@ class mod_ilm_form extends moodleform {
           $mform->addElement('static', 'name_ilm', get_string('name_ilm', 'iassign'));
           $mform->addElement('hidden', 'name');
           $mform->setType('name', PARAM_TEXT);
-          }
-	else {
+        } 
+        else {
           $mform->addElement('text', 'name', get_string('name_ilm', 'iassign'), array('size' => '55', 'onchange' => 'search_name(this.value);'));
           $mform->setType('name', PARAM_TEXT);
-          }
+        }
 
         // Adding the standard "version" field
         $mform->addElement('text', 'version', get_string('version_ilm', 'iassign'), array('size' => '55'));
@@ -280,6 +280,9 @@ class mod_ilm_form extends moodleform {
         $mform->setDefault('evaluate', 1);
         //$mform->addRule('evaluate', get_string('required', 'iassign'), 'required');
         $mform->addHelpButton('evaluate', 'auto_evaluate', 'iassign');
+
+        // Adding the standard "submissionbehavior" field
+        $mform->addElement('text', 'submissionbehavior', get_string('auto_evaluate', 'iassign'));
 
         // Adding the "data_file_jar" fieldset, where all the common settings are showed
         $mform->addElement('header', 'data_file_html', get_string('data_file_html', 'iassign'));

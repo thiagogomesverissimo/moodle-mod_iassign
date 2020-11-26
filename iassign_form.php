@@ -368,6 +368,11 @@ class mod_iassign_form extends moodleform {
     $mform->addElement('html', $html_div);
 
 
+    $mform->addElement('selectyesno', 'store_all_submissions', get_string('store_all_submissions', 'iassign'));
+    $mform->setDefault('store_all_submissions', 1);
+    $mform->addHelpButton('store_all_submissions', 'store_all_submissions_help', 'iassign');
+
+
     //Applies only iLM iGeom
     $mform->addElement('selectyesno', 'special_param1', get_string('special_param', 'iassign')); //$ynoptions
     $mform->setDefault('special_param1', 0);

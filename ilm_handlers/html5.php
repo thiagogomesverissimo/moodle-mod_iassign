@@ -498,7 +498,7 @@ class html5 implements ilm_handle {
     $iassign_ilm = $DB->get_record('iassign_ilm', array('id' => $ilm_id));
 
     $iassign_ilm_configs = $DB->get_records('iassign_ilm_config', array('iassign_ilmid' => $ilm_id)); //MOOC 2016
-    if (!$iassign_ilm_configs) return;
+    /*if (!$iassign_ilm_configs) return;*/
 
     $files_jar = $iassign_ilm->file_jar;
 
@@ -540,6 +540,8 @@ class html5 implements ilm_handle {
     $application_descriptor .= '  <height>' . $iassign_ilm->height . '</height>' . "\n";
     $application_descriptor .= '  <evaluate>' . $iassign_ilm->evaluate . '</evaluate>' . "\n";
     $application_descriptor .= '  <reevaluate>' . $iassign_ilm->reevaluate . '</reevaluate>' . "\n";
+    $application_descriptor .= '  <editingbehavior>' . $iassign_ilm->editingbehavior . '</editingbehavior>' . "\n";
+    $application_descriptor .= '  <submissionbehavior>' . $iassign_ilm->submissionbehavior . '</submissionbehavior>' . "\n";
 
     if ($iassign_ilm_configs) { //MOOC 2016
       $application_descriptor .= '   <params>' . "\n";
@@ -813,6 +815,8 @@ class html5 implements ilm_handle {
         $newentry->evaluate = (String) $application_xml->evaluate;
         $newentry->reevaluate = (String) $application_xml->reevaluate;
         $newentry->parent = $iassign_ilm->id;
+        $newentry->editingbehavior = (String) $application_xml->editingbehavior;
+        $newentry->submissionbehavior = (String) $application_xml->submissionbehavior;
 
         $newentry->id = $DB->insert_record("iassign_ilm", $newentry);
 
@@ -901,6 +905,8 @@ class html5 implements ilm_handle {
         $newentry->timecreated = time();
         $newentry->evaluate = (String) $application_xml->evaluate;
         $newentry->reevaluate = (String) $application_xml->reevaluate;
+        $newentry->editingbehavior = (String) $application_xml->editingbehavior;
+        $newentry->submissionbehavior = (String) $application_xml->submissionbehavior;
         $newentry->parent = $iassign_ilm->id;
 
         //MOOC 2016 $newentry->id = $DB->insert_record("iassign_ilm", $newentry);

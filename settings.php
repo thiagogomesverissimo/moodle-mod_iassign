@@ -384,8 +384,23 @@ else if ($action == 'config') { // Administration > plugins > iAssign : after se
       else
         $reevaluate = get_string('no', 'iassign');
       $str .= '<td width="50%"><strong>' . get_string('auto_evaluate_name_config', 'iassign') . ':</strong>&nbsp;' . $reevaluate . '</td></tr>';
-
       
+      $str .= '<tr><td><strong>' . get_string('editing_behavior_view', 'iassign') . ':</strong> ';
+
+      if ($ilm_parent->editingbehavior == 0) {
+        $str .=  get_string('editing_behavior_0', 'iassign');
+      } elseif ($ilm_parent->editingbehavior == 1) {
+        $str .=  get_string('editing_behavior_1', 'iassign');
+      }
+      $str .= ' </td><td><strong>' . get_string('submissionbehavior_view', 'iassign') . ':</strong> ';
+
+      if ($ilm_parent->submissionbehavior == 0) {
+        $str .= get_string('submission_behavior_0', 'iassign');
+      } elseif ($ilm_parent->submissionbehavior == 1) {
+        $str .= get_string('submission_behavior_1', 'iassign');
+      }
+      $str .= '</td></tr>';
+
       $str .= '<tr>' . chr(13);
       $str .= '<td width="50%"><strong>' . get_string('file_created', 'iassign') . ':</strong>&nbsp;' . userdate($ilm_parent->timecreated) . '</td>';
       $str .= '<td width="50%"><strong>' . get_string('file_modified', 'iassign') . ':</strong>&nbsp;' . userdate($ilm_parent->timemodified) . '</td>' . chr(13);
@@ -398,6 +413,7 @@ else if ($action == 'config') { // Administration > plugins > iAssign : after se
         $str .= '<td colspan=2><strong>' . get_string('author', 'iassign') . ':</strong>&nbsp;' . $user_ilm->firstname . '&nbsp;' . $user_ilm->lastname . '</td>';
         $str .= '</tr>' . chr(13);
         }
+        
       $str .= '<tr>' . chr(13);
       $str .= '<td colspan=2><center>';
 
