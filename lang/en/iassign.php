@@ -231,6 +231,7 @@ $string['error_view_without_actiontype']  = 'Error: it is missing the action typ
 $string['error_xml_ilm']                  = 'ERROR: the descriptor (XML file) was not found in submitted package (iLM) or it\'s corrupted.';
 $string['error_xml_missing']              = 'ERROR: the descriptor XML file is incomplete, it is missing the following attributes: ';
 $string['evaluate']                       = 'Auto evaluate';
+$string['evaluate_button']                = 'Evaluate';
 $string['evaluate_iassign']               = 'Evaluating activity';
 $string['eventcoursemoduleviewed']        = 'view activity';
 $string['evententryviewed']               = 'entry has been viewed';

@@ -314,28 +314,25 @@ class html5 implements ilm_handle {
     //D </script>\n";
 
     if (!isguestuser() && $iassign_statement_activity_item->type_iassign != 1
-        && ($ilm->editingbehavior == 1 || ($ilm->editingbehavior == 0 && !in_array($_GET['action'], array('viewsubmission', 'view'))))) {
+    && ($ilm->editingbehavior == 1 || ($ilm->editingbehavior == 0 && !in_array($_GET['action'], array('viewsubmission', 'view'))))) {
       $iassign .= " <input type='hidden' name='iLM_PARAM_ArchiveContent' value=''>\n";
       $iassign .= " <input type='hidden' name='iLM_PARAM_ActivityEvaluation' value=''>\n";
       $iassign .= " <input type='hidden' name='iLM_PARAM_RealGrade' value=''>\n";
 
-      if (!has_capability('mod/iassign:evaluateiassign', $USER->context, $USER->id))
-        $iassign .= "<p><textarea rows='2' cols='60' name='submission_comment'></textarea></p>\n";
-      else
-        $iassign .= "<input type='hidden' name='submission_comment'>\n";
-      
-      if ($allow_submission) { // it is not iGeom
-        $iassign .= "<center>\n<!-- load button -->\n" .
-            "  <input type=button value='" . get_string('submit_iassign', 'iassign') . "' onClick = 'javascript:window.jsAnalyseAnswer();' title='" .
-            get_string('message_submit_iassign', 'iassign') . "'>\n" . "</center>\n";
-      } else {
-        // Works with 'javascript:window.jsAnalyseAnswer()' or simply 'jsAnalyseAnswer()'
-        $iassign .= "<center>\n<!-- load button -->\n" .
-            "  <input type=button value='" . get_string('submit_iassign', 'iassign') . "' onClick = 'javascript:window.jsAnalyseAnswer();' title='" .
-            get_string('message_submit_iassign', 'iassign') . "'>\n" . "</center>\n";
-      }
+      $disabled_button = "";
+      if ($ilm->action_buttons == 1)
+        $disabled_button = "";
+      elseif ($ilm->action_buttons == 0)
+        $disabled_button = " disabled='true' ";
+
+      $iassign .= "<p><textarea rows='2' cols='60' name='submission_comment'></textarea></p>\n";
+      $iassign .= "<center>\n<!-- load button -->\n" .
+      "  <input $disabled_button type=button value='" . get_string('submit_iassign', 'iassign') . "' onClick = 'javascript:window.jsAnalyseAnswer();' title='" .
+      get_string('message_submit_iassign', 'iassign') . "'>\n" . "</center>\n";
+
+
     } // if (!isguestuser() && $iassign_statement_activity_item->type_iassign != 1)
-    elseif ($ilm->editingbehavior == 0) {
+    elseif ($ilm->editingbehavior == 0 && $student_answer) {
       
       $iassign .= "<center><br><a href=\"view.php?action=repeat&id=".$_GET['id']
             ."&iassign_current=".$_GET['iassign_current']."\">

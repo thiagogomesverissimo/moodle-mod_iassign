@@ -231,6 +231,7 @@ $string['error_view_without_actiontype']  = 'Erro: faltando o tipo da ação (vi
 $string['error_xml_ilm']                  = 'ERRO: o arquivo descritor (XML descrevendo a estrutura do iMA em HTML5) não foi encontrado no pacote ou está corrompido.';
 $string['error_xml_missing']              = 'ERRO: os seguintes atributos não foram encontrados no arquivo XML (de configuração do iMA em HTML5): ';
 $string['evaluate']                       = 'Avaliador automático';
+$string['evaluate_button']                = 'Avaliar';
 $string['evaluate_iassign']               = 'Avaliando atividade';
 $string['eventcoursemoduleviewed']        = 'visualizar atividade';
 $string['evententryviewed']               = 'entrada visualizada';

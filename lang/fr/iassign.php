@@ -231,6 +231,7 @@ $string['error_view_without_actiontype']  = 'Erreur : il manque le type d\'actio
 $string['error_xml_ilm']                  = 'ERREUR : le descripteur (fichier XML) n\'a pas été trouvé dans le package (iMA) ou il est corrompu.';
 $string['error_xml_missing']              = 'ERREUR : le descripteur de iMA (fichier XML) est incomplet, il manque les attributs suivants :';
 $string['evaluate']                       = 'Evaluateur automatique';
+$string['evaluate_button']                = 'Evaluate';
 $string['evaluate_iassign']               = 'Evaluation de la tâche';
 $string['eventcoursemoduleviewed']        = 'voir l\'activité';
 $string['evententryviewed']               = 'l\'entrée a été vue';

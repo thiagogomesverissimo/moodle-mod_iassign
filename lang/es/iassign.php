@@ -231,6 +231,7 @@ $string['error_view_without_actiontype']  = 'Error: Falta el tipo de acción (ve
 $string['error_xml_ilm']                  = 'ERROR: el archivo XML no se encontró en el paquete enviado o está dañado.';
 $string['error_xml_missing']              = 'ERROR: el archivo XML carece de los siguientes atributos: ';
 $string['evaluate']                       = 'Evaluador automático';
+$string['evaluate_button']                = 'Evaluar';
 $string['evaluate_iassign']               = 'Evaluando tarea';
 $string['eventcoursemoduleviewed']        = 'Ver actividad';
 $string['evententryviewed']               = 'La entrada ha sido vista';
