@@ -264,6 +264,7 @@ class html5 implements ilm_handle {
 
   // ./mod/iassign/ilm/ivprog-html/js/services.js : call this to define the variable 'evaluationResult'
   function getEvaluationCallback (evaluation) {
+    let submissionbehavior = ".$ilm->submissionbehavior.";
     evaluationResult = evaluation;
     //leo 2017/11/22 strAnswer = window.frames.iLM.getAnswer();
     strAnswer = window.frames[0].getAnswer();      
@@ -276,13 +277,21 @@ class html5 implements ilm_handle {
       alert('" . get_string('activity_empty', 'iassign') . "'); // 'Activity sent without content.'
       return false; // error...
       }
-    else {
+    else if (submissionbehavior == 1) {
       document.formEnvio.iLM_PARAM_ArchiveContent.value = strAnswer;
       document.formEnvio.iLM_PARAM_ActivityEvaluation.value = evaluationResult;
       document.formEnvio.iLM_PARAM_RealGrade.value = evaluation;
       //D alert(strAnswer);
       document.formEnvio.submit();
       return true; // success
+      } else if (submissionbehavior == 0) {
+        var formData = new FormData();
+        formData.append('iLM_PARAM_ArchiveContent', strAnswer);
+        formData.append('iLM_PARAM_ActivityEvaluation', evaluationResult);
+        formData.append('iLM_PARAM_RealGrade', evaluation);
+        var request = new XMLHttpRequest();
+        request.open('POST', '$enderecoPOST');
+        request.send(formData);
       }
      }
   //]]>
@@ -315,6 +324,7 @@ class html5 implements ilm_handle {
 
     if (!isguestuser() && $iassign_statement_activity_item->type_iassign != 1
     && ($ilm->editingbehavior == 1 || ($ilm->editingbehavior == 0 && !in_array($_GET['action'], array('viewsubmission', 'view'))))) {
+
       $iassign .= " <input type='hidden' name='iLM_PARAM_ArchiveContent' value=''>\n";
       $iassign .= " <input type='hidden' name='iLM_PARAM_ActivityEvaluation' value=''>\n";
       $iassign .= " <input type='hidden' name='iLM_PARAM_RealGrade' value=''>\n";
@@ -325,9 +335,9 @@ class html5 implements ilm_handle {
       elseif ($ilm->action_buttons == 0)
         $disabled_button = " disabled='true' ";
 
-      $iassign .= "<p><textarea rows='2' cols='60' name='submission_comment'></textarea></p>\n";
+      //$iassign .= "<p><textarea rows='2' cols='60' name='submission_comment'></textarea></p>\n";
       $iassign .= "<center>\n<!-- load button -->\n" .
-      "  <input $disabled_button type=button value='" . get_string('submit_iassign', 'iassign') . "' onClick = 'javascript:window.jsAnalyseAnswer();' title='" .
+      " <br> <br> <input $disabled_button type=button value='" . get_string('submit_iassign', 'iassign') . "' onClick = 'javascript:window.jsAnalyseAnswer();' title='" .
       get_string('message_submit_iassign', 'iassign') . "'>\n" . "</center>\n";
 
 
