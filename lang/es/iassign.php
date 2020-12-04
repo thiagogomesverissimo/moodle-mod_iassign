@@ -29,6 +29,7 @@ $string['add_ilm']                        = 'Escolha o Archivo...';
 $string['add_ilm_iassign']                = 'Añadir iMA';
 $string['add_ilm_iassign_help']           = 'O que é um iMA';
 $string['add_param']                      = 'Agregar nuevo parámetro';
+$string['all_submissions_manager']        = 'Manage all submissions';
 $string['answer']                         = 'respuesta';
 $string['applet']                         = 'Módulo de Aprendizaje (Applet)';
 $string['applet_blocked']                 = 'No es posible ejecutar este iMA, porque su navegador no es compatible con Applets.';

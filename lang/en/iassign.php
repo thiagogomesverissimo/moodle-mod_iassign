@@ -29,6 +29,7 @@ $string['add_ilm']                        = 'Choose file...';
 $string['add_ilm_iassign']                = 'Add iLM';
 $string['add_ilm_iassign_help']           = 'What is a iLM';
 $string['add_param']                      = 'Add new parameter';
+$string['all_submissions_manager']        = 'Manage all submissions';
 $string['answer']                         = 'answer';
 $string['applet']                         = 'interactive Learning Modules (iLM)';
 $string['applet_blocked']                 = 'It\'s not possible run this iLM, because your browser doesn\'t support Applets.';
