@@ -337,8 +337,8 @@ class html5 implements ilm_handle {
 
       //$iassign .= "<p><textarea rows='2' cols='60' name='submission_comment'></textarea></p>\n";
       $iassign .= "<center>\n<!-- load button -->\n" .
-      " <br> <br> <input $disabled_button type=button value='" . get_string('submit_iassign', 'iassign') . "' onClick = 'javascript:window.jsAnalyseAnswer();' title='" .
-      get_string('message_submit_iassign', 'iassign') . "'>\n" . "</center>\n";
+      " <br> <br> <button $disabled_button class='btn btn-primary' type=button value='" . get_string('submit_iassign', 'iassign') . "' onClick = 'javascript:window.jsAnalyseAnswer();' title='" .
+      get_string('message_submit_iassign', 'iassign') . "'>" . get_string('submit_iassign', 'iassign') . "</button>\n" . "</center>\n";
 
 
     } // if (!isguestuser() && $iassign_statement_activity_item->type_iassign != 1)
