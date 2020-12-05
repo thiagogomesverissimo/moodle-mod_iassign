@@ -668,7 +668,7 @@ class iassign {
 
     
 
-    print '<h2>' . get_string('all_submissions_manager', 'iassign') . '';
+    print '<h2 class="m-b-2">' . get_string('all_submissions_manager', 'iassign') . '';
     print '<i onclick="download_submission(\'block\', 0, 0, '.$iassignid.')" class="fa fa-download" style="float: right; color: #1fa67a; font-size: 1.5rem; cursor: pointer; margin-left: 1rem; margin-top: .2rem;" aria-hidden="true"></i> </h2>';
 
     // Get list of enrolled students:
