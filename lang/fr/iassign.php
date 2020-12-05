@@ -30,6 +30,7 @@ $string['add_ilm_iassign']                = 'Ajouter iMA';
 $string['add_ilm_iassign_help']           = 'Qu\'est-ce qu\'un iMA?';
 $string['add_param']                      = 'Ajouter un nouveau paramètre';
 $string['all_submissions_manager']        = 'Manage all submissions';
+$string['all_submissions_manager_date']   = 'Date';
 $string['answer']                         = 'réponse';
 $string['applet']                         = 'Module d\'Aprentissage (Applet)';
 $string['applet']                         = 'Modules d\'Apprentissage interactifs (iMA)';
