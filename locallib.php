@@ -1460,6 +1460,9 @@ class iassign {
     $id = $this->cm->id;
 
     $submission_comment = optional_param('submission_comment', NULL, PARAM_TEXT);
+    $submission_ajax    = optional_param('iLM_ajax', NULL, PARAM_TEXT);
+
+    if ($submission_ajax == 1) ob_start();
 
     $comment = false;
     if ($submission_comment)
@@ -1729,6 +1732,12 @@ class iassign {
       } // if ($this->write_solution == 1)
 
     print $OUTPUT->footer();
+
+    if ($submission_ajax == 1) {
+      ob_end_clean();
+      print 'OK';
+    }
+
     die();
     } // function get_answer()
 

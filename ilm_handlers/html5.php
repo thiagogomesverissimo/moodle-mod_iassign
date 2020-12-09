@@ -295,6 +295,7 @@ class html5 implements ilm_handle {
         formData.append('iLM_PARAM_ArchiveContent', strAnswer);
         formData.append('iLM_PARAM_ActivityEvaluation', evaluationResult);
         formData.append('iLM_PARAM_RealGrade', evaluation);
+        formData.append('iLM_ajax', 1);
         var request = new XMLHttpRequest();
         request.open('POST', '$enderecoPOST');
         request.onload = function (e) {
