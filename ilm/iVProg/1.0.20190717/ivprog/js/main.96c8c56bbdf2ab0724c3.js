@@ -172,7 +172,7 @@ return /******/ (function(modules) { // webpackBootstrap
 /*! exports provided: version, default */
 /***/ (function(module) {
 
-module.exports = JSON.parse("{\"version\":\"2020_12_03 16_39\"}");
+module.exports = JSON.parse("{\"version\":\"2020_12_07 16_03\"}");
 
 /***/ }),
 
@@ -256,7 +256,7 @@ module.exports =
 /* 0 */
 /***/ (function(module, exports, __webpack_require__) {
 
-// Generated from /tmp/tmp-2715Xlfam4sP62FI/ivprog.g4 by ANTLR 4.7
+// Generated from /tmp/tmp-12566Cbg2xmYzv45R/ivprog.g4 by ANTLR 4.7
 // jshint ignore: start
 var antlr4 = __webpack_require__(2);
 
@@ -932,7 +932,7 @@ module.exports =
 /* 0 */
 /***/ (function(module, exports, __webpack_require__) {
 
-// Generated from /tmp/tmp-2715XQhuJHzzsmxx/ivprog.g4 by ANTLR 4.7
+// Generated from /tmp/tmp-12566ovL66kSXTBfI/ivprog.g4 by ANTLR 4.7
 // jshint ignore: start
 var antlr4 = __webpack_require__(2);
 
@@ -20490,10 +20490,10 @@ __webpack_require__.r(__webpack_exports__);
 
 
 function createFloatingCommand() {
-  return $('<div class="ui comment created_element"> <i class="ui icon small quote left"></i> <span> ' + _services_localizedStringsService__WEBPACK_IMPORTED_MODULE_0__["LocalizedStrings"].getUI('text_break') + ' </span></div>');
+  return $('<div class="ui comment created_element"> <i class="ui icon small pause"></i> <span> ' + _services_localizedStringsService__WEBPACK_IMPORTED_MODULE_0__["LocalizedStrings"].getUI('text_break') + ' </span></div>');
 }
 function renderCommand(command, function_obj) {
-  var el = $('<div class="ui comment command_container"> <i class="ui icon small quote left"></i> <i class="ui icon times red button_remove_command"></i> <span>' + _services_localizedStringsService__WEBPACK_IMPORTED_MODULE_0__["LocalizedStrings"].getUI('text_break') + '</span> </div>');
+  var el = $('<div class="ui comment command_container"> <i class="ui icon small pause"></i> <i class="ui icon times red button_remove_command"></i> <span>' + _services_localizedStringsService__WEBPACK_IMPORTED_MODULE_0__["LocalizedStrings"].getUI('text_break') + '</span> </div>');
   el.data('command', command);
   addHandlers(command, function_obj, el);
   return el;
@@ -20788,22 +20788,30 @@ __webpack_require__.r(__webpack_exports__);
 
 
 function renderMenu(command, dom_where_render, function_obj, dom_command) {
-  var menu_div = '<div class="ui dropdown menu_commands" ><i class="icon code"></i> <div class="menu"> ';
+  var menu_div = '<button class="ui icon button minimize_block_button tiny"><i class="icon window minimize"></i></button> <div class="ui dropdown menu_commands pause" ><i class="icon pause"></i> <div class="menu"> ';
 
   if (command.type == _ivprog_elements__WEBPACK_IMPORTED_MODULE_0__["COMMAND_TYPES"].repeatNtimes || command.type == _ivprog_elements__WEBPACK_IMPORTED_MODULE_0__["COMMAND_TYPES"].whiletrue || command.type == _ivprog_elements__WEBPACK_IMPORTED_MODULE_0__["COMMAND_TYPES"].dowhiletrue) {
-    menu_div += '<a class="item" data-command="' + _ivprog_elements__WEBPACK_IMPORTED_MODULE_0__["COMMAND_TYPES"]["break"] + '"><i class="download icon"></i> ' + _services_localizedStringsService__WEBPACK_IMPORTED_MODULE_1__["LocalizedStrings"].getUI('btn_break') + ' </a>';
+    menu_div += '<a class="item" data-command="' + _ivprog_elements__WEBPACK_IMPORTED_MODULE_0__["COMMAND_TYPES"]["break"] + '"><i class="pause icon"></i> ' + _services_localizedStringsService__WEBPACK_IMPORTED_MODULE_1__["LocalizedStrings"].getUI('btn_break') + ' </a>';
   } else {
-    menu_div += '<a class="item" data-command="' + _ivprog_elements__WEBPACK_IMPORTED_MODULE_0__["COMMAND_TYPES"]["break"] + '"><i class="download icon"></i> ' + _services_localizedStringsService__WEBPACK_IMPORTED_MODULE_1__["LocalizedStrings"].getUI('btn_break') + ' </a>';
-    menu_div += '<a class="item" data-command="' + _ivprog_elements__WEBPACK_IMPORTED_MODULE_0__["COMMAND_TYPES"].switchcase + '"><i class="download icon"></i> ' + _services_localizedStringsService__WEBPACK_IMPORTED_MODULE_1__["LocalizedStrings"].getUI('btn_case') + ' </a>';
+    menu_div += '<a class="item" data-command="' + _ivprog_elements__WEBPACK_IMPORTED_MODULE_0__["COMMAND_TYPES"]["break"] + '"><i class="pause icon"></i> ' + _services_localizedStringsService__WEBPACK_IMPORTED_MODULE_1__["LocalizedStrings"].getUI('btn_break') + ' </a>';
+    menu_div += '<a class="item" data-command="' + _ivprog_elements__WEBPACK_IMPORTED_MODULE_0__["COMMAND_TYPES"].switchcase + '"><i class="pause icon"></i> ' + _services_localizedStringsService__WEBPACK_IMPORTED_MODULE_1__["LocalizedStrings"].getUI('btn_case') + ' </a>';
   }
 
   menu_div += '</div></div>';
   menu_div = $(menu_div);
   dom_where_render.append(menu_div);
   addHandlers(command, dom_where_render, function_obj, dom_command);
+
+  if (command.collapsed) {
+    dom_command.children('.ui.block_commands').toggle();
+  }
 }
 
 function addHandlers(command, dom_where_render, function_obj, dom_command) {
+  dom_where_render.find('.minimize_block_button').on('click', function (evt) {
+    dom_command.children('.ui.block_commands').toggle();
+    command.collapsed = !command.collapsed;
+  });
   dom_where_render.find('.menu_commands').dropdown({
     on: 'hover'
   });
@@ -21813,7 +21821,7 @@ function createFloatingCommand() {
 }
 function renderCommand(command, function_obj) {
   var ret = '';
-  ret += '<div class="ui iftrue command_container"><div class="ui data_block_if" data-if="true">  <i class="ui icon small random command_drag"></i> <i class="ui icon times red button_remove_command"></i>';
+  ret += '<div class="ui iftrue command_container"><div class="ui data_block_if" data-if="true">  <i class="ui icon small random command_drag"></i> <i class="ui icon times red button_remove_command"></i> <button class="ui icon button minimize_block_button tiny"><i class="icon window minimize"></i></button>';
   ret += '<span class="span_command_spec"> ' + _services_localizedStringsService__WEBPACK_IMPORTED_MODULE_0__["LocalizedStrings"].getUI('text_if') + '</span>';
   ret += ' <span class="span_command_spec"> ( </span> <div class="conditional_expression"></div> <span class="span_command_spec"> ) </span>';
   ret += '<span> </span> ';
@@ -21846,6 +21854,11 @@ function renderCommand(command, function_obj) {
     }
   }
 
+  if (command.collapsed) {
+    el.children('.data_block_else').toggle();
+    $(el.find('.block_commands')[0]).toggle();
+  }
+
   return el;
 }
 
@@ -21856,6 +21869,11 @@ function addHandlers(command, function_obj, iftrue_dom) {
         iftrue_dom.remove();
       });
     }
+  });
+  iftrue_dom.find('.minimize_block_button').on('click', function () {
+    iftrue_dom.children('.data_block_else').toggle();
+    $(iftrue_dom.find('.block_commands')[0]).toggle();
+    command.collapsed = !command.collapsed;
   });
 }
 
@@ -26289,12 +26307,15 @@ var ArithmeticExpression = function ArithmeticExpression(first_operand, second_o
   this.operator = operator;
 };
 var IfTrue = function IfTrue(expression, commands_block, commands_else) {
+  var collapsed = arguments.length > 3 && arguments[3] !== undefined ? arguments[3] : false;
+
   _babel_runtime_helpers_classCallCheck__WEBPACK_IMPORTED_MODULE_1___default()(this, IfTrue);
 
   this.type = COMMAND_TYPES.iftrue;
   this.expression = expression;
   this.commands_block = commands_block;
   this.commands_else = commands_else;
+  this.collapsed = collapsed;
 };
 var RepeatNTimes = function RepeatNTimes(var_attribution, var_incrementation, expression1, expression2, expression3, commands_block) {
   _babel_runtime_helpers_classCallCheck__WEBPACK_IMPORTED_MODULE_1___default()(this, RepeatNTimes);
@@ -27632,4 +27653,4 @@ function enableMatrixValueUpdate(var_obj, row, index, parent_node, function_name
 
 /******/ });
 });
-//# sourceMappingURL=main.d645005987e041044c6f.js.map
+//# sourceMappingURL=main.96c8c56bbdf2ab0724c3.js.map
