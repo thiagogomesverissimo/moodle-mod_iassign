@@ -63,15 +63,19 @@ if ($action == 'edit') { // Edit data of an iLM => processed in 'settings_form.p
   $title = get_string('edit_ilm', 'iassign') . $OUTPUT->help_icon('add_ilm_iassign', 'iassign');
   $PAGE->set_title($title);
 
+  // Get all fields of this iLM: name, type, set_lang, description_lang, author, action, timecreated, timemodified, parent, ...
   $param = ilm_settings::add_edit_copy_ilm($ilm_id, $action); // locallib.php: class ilm_settings: add_edit_copy_ilm($ilm_id, $action)
-  //D echo "settings_ilm.php: edit: param->description="; print_r($param->description); echo "<br/>";
+
+  //D echo "settings_ilm.php: edit: $title"; // echo "param->description="; print_r($param->description); 
   //D $description = $param->description_lang; // used to present the iLM description in 'settings_form.php'
   //D $description = $param->description; //TODO in 'settings_form.php' it does NOT present the description!!!
-  //D $param->description = $param->description_lang;
   $description = $param->description_lang; // used to present the iLM description in 'settings_form.php' - {"en":"...","pt":"..."}
 
-  $mform = new mod_ilm_form($param); // in 'settings_form.php': class mod_ilm_form
+  $mform = new mod_ilm_form(); // in 'settings_form.php': class mod_ilm_form
+  //DEBUG: do NOT use "mod_ilm_form($param)" Warning: htmlspecialchars() expects parameter 1 to be string, object given in /var/www/html/saw/lib/pear/HTML/Common.php on line 177
+  //DEBUg: since bellow fills form data
   $mform->set_data($param);
+
   if ($mform->is_cancelled()) {
     close_window();
     die;
@@ -83,10 +87,11 @@ if ($action == 'edit') { // Edit data of an iLM => processed in 'settings_form.p
     die;
     }
 
-  print($OUTPUT->header());
-  print($OUTPUT->heading($title));
+  print $OUTPUT->header();
+  print $OUTPUT->heading($title); // put the header title
   $mform->display();
-  print($OUTPUT->footer());
+  print $OUTPUT->footer();
+
   die;
   } // if ($action == 'edit')
 else

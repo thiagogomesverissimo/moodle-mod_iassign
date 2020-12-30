@@ -116,7 +116,7 @@ if ($id>0) { // if reach here by iLM get request, id is not defined!
   $context = context_course::instance($id);
   }
 
-$url = $CFG->wwwroot . "/mod/iassign/ilm_manager.php?iLM_PARAM_Authoring=true&from=$from&id=$id&ilmid=$ilmid";
+$url = $CFG->wwwroot . "/mod/iassign/ilm_manager.php?iLM_PARAM_Authoring=true&from=" . $from . "&id=" . $id . "&ilmid=" . $ilmid;
 
 //xx $course = $DB->get_record('course', array('id' => $id), '*', MUST_EXIST); //QUARANTINE it is not necessary to present the course in the header...
 $iassign_ilm = $DB->get_record('iassign_ilm', array('id' => $ilmid));
@@ -234,7 +234,7 @@ if (has_capability('mod/iassign:editiassign', $context, $USER->id)) {
       }
     } // if ($action)
 
-  $mform = new ilm_manager_form();
+  $mform = new ilm_manager_form(); // ./mod/iassign/ilm_manager_form.php
   $param = new stdClass();
   $param->id = $id;
   $param->from = $from;
@@ -243,7 +243,7 @@ if (has_capability('mod/iassign:editiassign', $context, $USER->id)) {
   $mform->set_data($param);
 
   if ($mform->is_cancelled()) {
-    redirect(new moodle_url("/course/view.php?id=$id"));
+    redirect(new moodle_url("/course/view.php?id=" . $id));
     }
   else if ($formdata = $mform->get_data()) { // if exists '$mform->get_data()' use with '$formdata'
     $fs = get_file_storage();
@@ -255,7 +255,7 @@ if (has_capability('mod/iassign:editiassign', $context, $USER->id)) {
       }
 
     if ($newfilename = $mform->get_new_filename('file')) {
-      $url = $CFG->wwwroot . "/mod/iassign/ilm_manager.php?from=$formdata->from&id=$id&ilmid=$ilmid&dirid=$formdata->dirid";
+      $url = $CFG->wwwroot . "/mod/iassign/ilm_manager.php?from=" . $formdata->from . "&id=" . $id . "&ilmid=" . $ilmid . "&dirid=" . $formdata->dirid;
 
       $file_extension_array = explode(".", $newfilename);
       $index_last_ext = count($file_extension_array) - 1;
@@ -320,7 +320,7 @@ if (has_capability('mod/iassign:editiassign', $context, $USER->id)) {
       $fs->delete_area_files($contextuser->id, 'user', 'draft', $formdata->file);
       } // if ($newfilename = $mform->get_new_filename('file'))
 
-    redirect(new moodle_url($url));
+   redirect(new moodle_url($url));
     } // else if ($formdata = $mform->get_data()) - 172/271,10
 
   print $OUTPUT->header();

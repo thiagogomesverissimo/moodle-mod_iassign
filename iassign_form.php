@@ -18,7 +18,9 @@
  *   + Fix error in sql query for var $igeom.
  * - v 1.1 2013/07/12
  *   + Fix error messages of 'setType' in debug mode for hidden fields.
- * 
+ *
+ * @calledby ./locallib.php: function add_edit_iassign(): $mform = new mod_iassign_form(null, null, null, null, array('id'=>'mform1'));
+ *
  * @author Patricia Alves Rodrigues
  * @author Leônidas O. Brandão
  * @version v 1.5 2013/09/19
@@ -59,13 +61,13 @@ class mod_iassign_form extends moodleform {
     $id = $COURSE->cm;
     foreach ($igeom as $item)
       $idigeom = $item->id; // get the last id of iGeom
-    
+
     // Get recently used ilm id: @igor
     $params = array('curso' => $COURSE->id);
     $result_recent = $DB->get_record_sql(
       "SELECT stm.iassign_ilmid FROM {iassign_statement} stm, {iassign} ias
        WHERE stm.iassignid = ias.id AND ias.course=:curso ORDER BY stm.id DESC LIMIT 1", $params);
-    
+
     $all_ilm = $DB->get_records('iassign_ilm', array('enable' => 1)); // or use ./lib.php function: $all_ilm = search_iLM(1);
     $iassigns = $DB->get_records('iassign_statement', array('iassignid' => $COURSE->iassignid));
 
@@ -298,29 +300,35 @@ class mod_iassign_form extends moodleform {
     //TODO Assim o '/lib/formslib.php : get_data()' destroi o campo 'iassign_ilmid'...
     $html_group = get_string("group", "iassign") . " HTML";
     $java_group = get_string("group", "iassign") . " Java";
-    
+
 
     $arrayHTML = array();
     $arrayJava = array();
 
     for ($ii=0; $ii<$num_iLM_html; $ii++) {
       $arrayHTML[$list_html_id[$ii]] = $list_html[$ii];
-    }
+      }
     for ($ii=0; $ii<$num_iLM_java; $ii++) {
       $arrayJava[$list_applets_id[$ii]] = $list_applets[$ii];
-    }
+      }
 
     $selectElems = array(
       $html_group => $arrayHTML,
       $java_group => $arrayJava
-    );
- 
+      );
+
     $ilm_select = $mform->addElement('selectgroups', 'iassign_ilmid', get_string('choose_iLM', 'iassign'), $selectElems);
     $mform->addHelpButton('iassign_ilmid', 'choose_iLM', 'iassign');
-    
-    if ($result_recent && isset($result_recent->iassign_ilmid)) {
-      $code_javascript .= ' <script>  document.forms[0].iassign_ilmid.value = ' . $result_recent->iassign_ilmid . '</script>' ;
-    }
+
+    if (isset($this->_customdata['iassign_ilmid'])) { // if it is first acces, define 'iassign_ilmid'
+      // It is defined in "locallib.php:add_edit_iassign()": $mform = new mod_iassign_form(null, array('id'=>'mform1', 'iassign_ilmid'=>$param->iassign_ilmid));
+      $iassign_ilmid = $this->_customdata['iassign_ilmid'];
+      $code_javascript .= ' <script>  document.forms[0].iassign_ilmid.value = ' . $iassign_ilmid . '</script>' . "\n";
+      }
+    else
+    if ($result_recent && isset($result_recent->iassign_ilmid)) { // try the last iLM used...
+      $code_javascript .= ' <script>  document.forms[0].iassign_ilmid.value = ' . $result_recent->iassign_ilmid . '</script>' . "\n";
+      }
  
     //TODO Adaptives to use API of MoodleForm
     // addOption($optgroup, $text, $value, $attributes=null)
@@ -350,16 +358,16 @@ class mod_iassign_form extends moodleform {
       $fileurl = $CFG->wwwroot . "/pluginfile.php/" . $file->get_contextid() . "/mod_iassign/exercise" . '/' . $file->get_itemid() . $file->get_filepath() . $file->get_filename();
       $filename = $file->get_filename();
       }
-    //D echo "123";
+
     $html_div = '<div id="fitem_id_iassign_file_id" class="fitem required fitem_fgroup" style="padding: 35px; padding-left: 0;">';
     $html_div .= '<div class="fitemtitle col-md-3" style="padding: 0; float: left;">' . get_string('choose_file', 'iassign'); // 'Choose the file with the iLM activity'
-    
+
     $html_div .= '<span><a><i class="icon fa fa-exclamation-circle text-danger fa-fw " title="' . get_string('requiredelement', 'form') . '" aria-label="' . get_string('requiredelement', 'form') . '" style="float: right; cursor: help; padding-right: 15px;"></i></a></span></div>';
-    
+
     $html_div .= '<div class="felement fselect" id="error_message_file"><div class="file_iassign" id="file_border" style="display: inline;margin-left: 14px;border: 1px solid #cecfd1;padding: 8px;padding-right: 8px;border-radius: 4px;padding-right: 2px;">';
 
     $html_div .= '<i class="icon fa fa-file-text-o fa-fw" id="icon_doc" style="color: #8f8f8f;"></i><span id="iassign_file_link" style="color:#000000;"><a href="' . $fileurl . '" target="_blank" title="' . get_string('download_file', 'iassign') . $filename . '">' . $filename . '</a></span>';
-    
+
     if ($fileurl != "")
       $html_div .= '&nbsp;&nbsp;&nbsp;';
     $html_div .= '<input onclick="view_ilm_manager()" name="add_ilm" value="' . get_string('add_ilm', 'iassign') . '" type="button" id="id_add_ilm"/></div>';
@@ -531,33 +539,34 @@ class mod_iassign_form extends moodleform {
       if ($value == 0) {
         $errors['iassign_ilmid_t'] = get_string('required_iassign_file', 'iassign');
 
-        echo "<script>
-              window.onload = function(e){ 
-                document.getElementById('error_message_file').innerHTML += '<span style=\"font-size: 80%;color: #d9534f; margin-left: 1em;\">".get_string('required_iassign_file', 'iassign')."</span>';
-                document.getElementById('file_border').style.borderColor = '#d9534f';
-              } </script>";
-        } else {
-          $fs = get_file_storage(); // Get reference to all files in Moodle data
-          $file = $fs->get_file_by_id($value);
+        print "<script>
+   window.onload = function (e) {
+     document.getElementById('error_message_file').innerHTML += '<span style=\"font-size: 80%;color: #d9534f; margin-left: 1em;\">".get_string('required_iassign_file', 'iassign')."</span>';
+     document.getElementById('file_border').style.borderColor = '#d9534f';
+     } </script>\n";
+        }
+      else {
+        $fs = get_file_storage(); // Get reference to all files in Moodle data
+        $file = $fs->get_file_by_id($value);
 
-          if ($file) {
-            // Verify if file extension is correct to iLM
-            $iassign_ilm = $DB->get_record('iassign_ilm', array('id' => $data['iassign_ilmid']));
-            
-            echo "<script>
-              window.onload = function(e){ 
-                document.getElementById('iassign_file_link').innerHTML = '".$file->get_filename()."&nbsp;&nbsp;&nbsp;';";
-                
-            if ($iassign_ilm->extension != pathinfo($file->get_filename(), PATHINFO_EXTENSION)) {
-              $errors['iassign_ilmid_t'] = get_string('incompatible_extension_file', 'iassign');
+        if ($file) {
+          // Verify if file extension is correct to iLM
+          $iassign_ilm = $DB->get_record('iassign_ilm', array('id' => $data['iassign_ilmid']));
 
-              echo "document.getElementById('error_message_file').innerHTML += '<span style=\"font-size: 80%;color: #d9534f; margin-left: 1em;\">".get_string('incompatible_extension_file', 'iassign')."</span>';
-                    document.getElementById('file_border').style.borderColor = '#d9534f';";
+          print "<script>
+   window.onload = function (e) {
+     document.getElementById('iassign_file_link').innerHTML = '".$file->get_filename()."&nbsp;&nbsp;&nbsp;';\n";
+
+          if ($iassign_ilm->extension != pathinfo($file->get_filename(), PATHINFO_EXTENSION)) {
+            $errors['iassign_ilmid_t'] = get_string('incompatible_extension_file', 'iassign');
+
+            print "     document.getElementById('error_message_file').innerHTML += '<span style=\"font-size: 80%;color: #d9534f; margin-left: 1em;\">".get_string('incompatible_extension_file', 'iassign')."</span>';
+     document.getElementById('file_border').style.borderColor = '#d9534f';\n";
             }
 
-            echo "} </script>";
+          print "     } </script>\n";
           }
-          
+
         }
       }
 

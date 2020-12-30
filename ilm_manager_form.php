@@ -18,15 +18,15 @@
  * 		+ Fix error messages of 'setType' in debug mode for hidden fields.
  * - v 1.1 2013/06/26
  * 		+ Remove the button of choose iLM (ID of iLM send of parent page).
- * 
+ *
  * @author Patricia Alves Rodrigues
  * @author Leônidas O. Brandão
  * @version v 1.7 2013/10/24
  * @package mod_iassign_ilm
  * @since 2010/09/27
  * @copyright iMatica (<a href="http://www.matematica.br">iMath</a>) - Computer Science Dep. of IME-USP (Brazil)
- * 
- * <b>License</b> 
+ *
+ * <b>License</b>
  *  - http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
@@ -57,8 +57,8 @@ class ilm_manager_form extends moodleform {
       if (ilmid == null || ilmid == '')
 	ilmid = document.getElementById('id_iassign_ilmid').value;
 	dirid = document.forms[0].dirid.value;
-	window.location='$CFG->wwwroot/mod/iassign/ilm_manager.php?from=$from&id=$id&action=new&ilmid='+ilmid+'&dirid='+dirid;
-        }             
+	window.location='$CFG->wwwroot/mod/iassign/ilm_manager.php?from=" . $from . "&id=" . $id . "&action=new&ilmid='+ilmid+'&dirid='+dirid;
+        }
   //]]>
   </script>\n";
 

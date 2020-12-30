@@ -65,7 +65,8 @@ class mod_ilm_form extends moodleform {
     global $CFG, $COURSE, $USER, $DB;
     global $description; // defined in 'settings_ilm.php'
 
-    $mform = & $this->_form;
+//    $mform = & $this->_form;
+$mform = $this->_form; //leo
 
     if ($CFG->action_ilm != 'import') {
 
@@ -201,11 +202,11 @@ class mod_ilm_form extends moodleform {
           $mform->addElement('static', 'name_ilm', get_string('name_ilm', 'iassign'));
           $mform->addElement('hidden', 'name');
           $mform->setType('name', PARAM_TEXT);
-        } 
+          } 
         else {
           $mform->addElement('text', 'name', get_string('name_ilm', 'iassign'), array('size' => '55', 'onchange' => 'search_name(this.value);'));
           $mform->setType('name', PARAM_TEXT);
-        }
+          }
 
         // Adding the standard "version" field
         $mform->addElement('text', 'version', get_string('version_ilm', 'iassign'), array('size' => '55'));
@@ -283,13 +284,14 @@ class mod_ilm_form extends moodleform {
 
         // Adding the standard "submissionbehavior" field
         $mform->addElement('text', 'submissionbehavior', get_string('auto_evaluate', 'iassign'));
+        $mform->setType('submissionbehavior', PARAM_INT);
 
         // Adding the "data_file_jar" fieldset, where all the common settings are showed
         $mform->addElement('header', 'data_file_html', get_string('data_file_html', 'iassign'));
 
         // Adding static text
         $mform->addElement('static', 'data_file_html_static', get_string('data_file_html_static', 'iassign'));
-        }
+        } // if ($CFG->action_ilm != 'add')
 
       // // Upload file ilm
       // $mform->addElement('header', 'upload_jar', get_string('upload_jar', 'iassign'));
@@ -298,11 +300,11 @@ class mod_ilm_form extends moodleform {
       // $mform->addElement('filemanager', 'file', null, null, $options);
 
       $mform->addElement('header', 'upload_jar', get_string('upload_jar', 'iassign'));
-      
+
       $options = array('subdirs' => 0, 'maxbytes' => $CFG->userquota, 'maxfiles' => 1, 'accepted_types' => array('*'));
       $mform->addElement('filepicker', 'file', null, null, $options);
       $mform->addRule('file', get_string('required', 'iassign'), 'required');
-      
+
       if ($CFG->action_ilm == 'add' || $CFG->action_ilm == 'copy' || $CFG->action_ilm == 'new_version')
         $mform->addRule('file', get_string('required', 'iassign'), 'required');
 
@@ -322,8 +324,10 @@ class mod_ilm_form extends moodleform {
       $mform->addElement('hidden', 'author');
       $mform->setType('author', PARAM_TEXT);
       $mform->addElement('hidden', 'action');
-      $mform->setType('action', PARAM_TEXT);
+
+      $mform->setType('action', PARAM_TEXT); //DEBUG: is it necessary?
       $mform->addElement('hidden', 'timecreated');
+
       $mform->setType('timecreated', PARAM_TEXT);
       $mform->addElement('hidden', 'timemodified');
       $mform->setType('timemodified', PARAM_TEXT);
@@ -341,11 +345,11 @@ class mod_ilm_form extends moodleform {
       $mform->addElement('filepicker', 'file', null, null, $options);
       $mform->addRule('file', get_string('required', 'iassign'), 'required');
 
-      $mform->addElement('hidden', 'action');
+      $mform->addElement('hidden', 'action'); //DEBUG: is it necessary?
       $mform->setType('action', PARAM_TEXT);
       }
 
     $this->add_action_buttons();
-    }
+    } // function definition()
 
-  }
+  } // class mod_ilm_form extends moodleform
