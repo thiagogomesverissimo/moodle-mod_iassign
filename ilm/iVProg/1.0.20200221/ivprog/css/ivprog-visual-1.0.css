@@ -1088,15 +1088,15 @@ div.ui.dropdown.menu_commands.pause {
 
 .context_menu {
 	display: inline;
-	float: right;
-	margin: 0;
+	margin-left: 1rem;
 }
 
 .data_block_if span.textual_expression,
 .ui.dowhiletrue span.textual_expression,
 .ui.whiletrue span.textual_expression,
 .attribution span.textual_expression,
-.writer span.textual_expression {
+.writer span.textual_expression,
+.return span.textual_expression {
 	color: #2325a6;
 	font-weight: bold;
 	font-size: 1.2rem;
@@ -1127,4 +1127,17 @@ i.button_alternate_expression {
 
 .writer .button_alternate_expression {
 	margin-left: 2.5rem;
+}
+
+.ui.dropdown.menu_commands.pause button {
+	border: none;
+	background: #f2711c;
+	color: white;
+	border-radius: .2rem;
+	padding: .1rem;
+	padding-left: 0.1rem;
+	font-size: .9rem;
+	padding-left: .25rem;
+	cursor: pointer;
+	margin-top: .15rem;
 }
