@@ -44,7 +44,7 @@ require_once($CFG->dirroot . '/mod/iassign/lib.php');
 
 
 /// This class create form based moodleform.
-//  @see moodleform
+//  @see /lib/formslib.php: __construct($action=null, $customdata=null, $method='post', $target='', $attributes=null, $editable=true, $ajaxformdata=null)
 class mod_iassign_form extends moodleform {
 
   /// Add elements to form
@@ -53,6 +53,8 @@ class mod_iassign_form extends moodleform {
     $mform = $this->_form;
     $instance = $this->_customdata;
 
+    //D echo "<br/><br/><br/><br/>iassign_form.php: this->_customdata="; print_r($this->_customdata); echo "<br/>";
+      
     // iGeom has special parameter 'script'
     $params = array('name' => '%iGeom%', 'parent' => 0);
     $igeom = $DB->get_records_sql(
@@ -329,7 +331,8 @@ class mod_iassign_form extends moodleform {
     if ($result_recent && isset($result_recent->iassign_ilmid)) { // try the last iLM used...
       $code_javascript .= ' <script>  document.forms[0].iassign_ilmid.value = ' . $result_recent->iassign_ilmid . '</script>' . "\n";
       }
- 
+
+
     //TODO Adaptives to use API of MoodleForm
     // addOption($optgroup, $text, $value, $attributes=null)
     // $allOptions = array(); $ilmHtml = array(); $ilmJava = array();
@@ -375,10 +378,15 @@ class mod_iassign_form extends moodleform {
     $html_div .= '</div>';
     $mform->addElement('html', $html_div);
 
-
     $mform->addElement('selectyesno', 'store_all_submissions', get_string('store_all_submissions', 'iassign'));
     $mform->setDefault('store_all_submissions', 1);
     $mform->addHelpButton('store_all_submissions', 'store_all_submissions_help', 'iassign');
+
+    //-----------------------------------------------------------------------------
+    // Applies only iLM iGeom
+    $mform->addElement('selectyesno', 'special_param1', get_string('special_param', 'iassign')); //$ynoptions
+    $mform->setDefault('special_param1', 0);
+    $mform->addHelpButton('special_param1', 'helpspecial_param', 'iassign');     
 
     //-----------------------------------------------------------------------------
     //Applies only when the iLM is automatic evaluate.

@@ -464,6 +464,16 @@ function xmldb_iassign_upgrade ($oldversion) {
       $DB->execute("ALTER TABLE {iassign_ilm} DROP INDEX {iassilm_fil_uix}");
     } catch (Exception $ex) {}
 
+    // Create $CFG->dataroot/temp/iassign_files
+    $tempfilespath = $CFG->dataroot . DIRECTORY_SEPARATOR . 'temp';
+    if (!file_exists($tempfilespath)) {
+      mkdir($tempfilespath, 0777, true);
+      }
+    $iassignfilespath = $tempfilespath . DIRECTORY_SEPARATOR . 'iassign_files';
+    if (!file_exists($iassignfilespath)) {
+      mkdir($iassignfilespath, 0777, true);
+      }
+
     } // if ($oldversion < 2020122900)
 
   // log event -----------------------------------------------------
