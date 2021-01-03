@@ -268,19 +268,16 @@ class html5 implements ilm_handle {
     return true;
     }
 
+  window.flagclick = false;
   // ./mod/iassign/ilm/ivprog-html/js/services.js : call this to define the variable 'evaluationResult'
-  function getEvaluationCallback (evaluation, event) {
+  function getEvaluationCallback (evaluation) {
     let submissionbehavior = ".$ilm->submissionbehavior.";
-    let evt = null;
-    if (event) evt = event;
     evaluationResult = evaluation;
     //leo 2017/11/22 strAnswer = window.frames.iLM.getAnswer();
     strAnswer = window.frames[0].getAnswer();      
     // alert('getEvaluationCallback(...)' + evaluation + ', strAnswer=' + strAnswer);
     //comment = document.formEnvio.submission_comment.value;
     //leo alert('getEvaluationCallback: enviando evaluationResult=' + evaluation + ', strAnswer=' + strAnswer);
-
-    //leo
     if ((strAnswer==null || strAnswer=='' || strAnswer==-1)/* && (comment==null || comment=='')*/) { // undefined
       alert('" . get_string('activity_empty', 'iassign') . "'); // 'Activity sent without content.'
       return false; // error...
@@ -301,7 +298,8 @@ class html5 implements ilm_handle {
         var request = new XMLHttpRequest();
         request.open('POST', '$enderecoPOST');
         request.onload = function (e) {
-          if (!evt) return;
+          if (!window.flagclick) return;
+          window.flagclick = false;
           document.getElementById('spinner-loading').style.visibility = 'hidden';
           if (request.readyState === 4) {
             if (request.status === 200) {
@@ -363,7 +361,7 @@ class html5 implements ilm_handle {
 
       //$iassign .= "<p><textarea rows='2' cols='60' name='submission_comment'></textarea></p>\n";
       $iassign .= "<center>\n<!-- load button -->\n" .
-      " <br> <br> <button $disabled_button class='btn btn-primary' type=button value='" . get_string('submit_iassign', 'iassign') . "' onClick = 'javascript:window.jsAnalyseAnswer();' title='" .
+      " <br> <br> <button $disabled_button class='btn btn-primary' type=button value='" . get_string('submit_iassign', 'iassign') . "' onClick = 'window.flagclick = true; window.jsAnalyseAnswer();' title='" .
       get_string('message_submit_iassign', 'iassign') . "'>" . get_string('submit_iassign', 'iassign') . "</button> <i id='check-message-success-submission' class='fa fa-check' aria-hidden='true' style='position: absolute; color: green; font-size: 2.0rem; margin-left: 1rem; visibility: hidden;'><span style='font-size: 1.0rem;'>".get_string('get_answer', 'iassign')."</span></i><i id='error-message-submission' class='fa fa-times' aria-hidden='true' style='position: absolute; color: red; font-size: 2.0rem; margin-left: 1rem; visibility: hidden;'><span style='font-size: 1.0rem;'>".get_string('error_insert_submissions', 'iassign')."</span></i>\n" . " <div class='spinner-border' style='position: absolute; margin-left: 1rem; visibility: hidden;' id='spinner-loading' role='status'>
         <span class='sr-only'>Loading...</span>
       </div> </center>\n";
