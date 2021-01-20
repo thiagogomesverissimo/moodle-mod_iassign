@@ -267,18 +267,30 @@ if (has_capability('mod/iassign:editiassign', $context, $USER->id)) {
       if (strtolower($file_extension) != 'zip') {
         $filename = $newfilename;
 
-        $files_course = $fs->get_directory_files($context->id, 'mod_iassign', 'activity', 0, $dir_base, false, true, 'filename');
+        $files_course = $fs->get_directory_files($context->id, 'mod_iassign', 'activity', 0, '/', false, true, 'filename');
 
         if ($files_course) {
           foreach ($files_course as $value) {
-            if ($value->get_filename() == iassign_utils::format_filename($newfilename))
+            if ($value->get_filename() == $newfilename) {
               $filename = iassign_utils::version_filename($value->get_filename());
+              }
             }
           }
+          
 
         $ilm_extensions = explode(",", $iassign_ilm->extension);
         if (in_array($file_extension, $ilm_extensions))
-          $file = $mform->save_stored_file('file', $context->id, 'mod_iassign', 'activity', 0, $dir_base, iassign_utils::format_filename($filename), 0, $USER->id);
+          $file = $mform->save_stored_file(
+              'file', 
+              $context->id, 
+              'mod_iassign', 
+              'activity', 
+              0, 
+              '/', 
+              $filename,
+              0,
+              $USER->id);
+
         else if ($from == 'block' || $from == 'tinymce' || $from == 'atto')
           $file = $mform->save_stored_file('file', $context->id, 'mod_iassign', 'activity', 0, $dir_base, iassign_utils::format_filename($filename), 0, $USER->id);
         else

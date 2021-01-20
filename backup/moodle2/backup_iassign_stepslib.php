@@ -70,7 +70,9 @@ class backup_iassign_activity_structure_step extends backup_activity_structure_s
       'max_experiment',
       'dependency',
       'automatic_evaluate',
-      'show_answer'));
+      'show_answer',
+      'store_all_submissions',
+      'filesid'));
 
     $iassign_submissions = new backup_nested_element('iassign_submissions');
 
