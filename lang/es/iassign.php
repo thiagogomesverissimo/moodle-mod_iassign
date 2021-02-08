@@ -181,6 +181,7 @@ $string['empty_comment']                  = 'Comentario vacio!';
 $string['empty_file']                     = 'Fichero vacío';
 $string['empty_legend']                   = '(tarea no fue enviada)';
 $string['enable']                         = 'Habilitado';
+$string['enable_disable_columns']         = 'Enable / Disable column view';
 $string['er_file_not_selected_to_delete'] = 'ERROR: en la selección de archivos para ser eliminado!';
 $string['er_file_not_selected_to_export'] = 'ERRO: en la selección de los archivos a exportar!';
 $string['er_file_not_selected_to_import'] = 'ERROR: en la selección de archivo compactado (zip) para ser importado!';

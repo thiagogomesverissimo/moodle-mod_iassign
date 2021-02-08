@@ -181,6 +181,7 @@ $string['empty_comment']                  = 'Message vide!';
 $string['empty_file']                     = 'Ficher vide';
 $string['empty_legend']                   = '(la solution n\'a pas été envoyée)';
 $string['enable']                         = 'Activer';
+$string['enable_disable_columns']         = 'Enable / Disable column view';
 $string['er_file_not_selected_to_delete'] = 'ERREUR : en sélectionnant les fichiers à supprimer!';
 $string['er_file_not_selected_to_export'] = 'ERREUR : dans la sélection des fichiers à exporter!';
 $string['er_file_not_selected_to_import'] = 'ERREUR : lors de la sélection du fichier compacté (zip) à importer!';

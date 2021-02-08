@@ -184,6 +184,7 @@ $string['empty_comment']                  = 'Empty comment or repeated!';
 $string['empty_file']                     = 'Empty file';
 $string['empty_legend']                   = '(activity was not sent)';
 $string['enable']                         = 'Enable';
+$string['enable_disable_columns']         = 'Enable / Disable column view';
 $string['er_file_not_selected_to_delete'] = 'ERROR: in selecting files to be removed!';
 $string['er_file_not_selected_to_export'] = 'ERROR: in the selection of the files to be exported!';
 $string['er_file_not_selected_to_import'] = 'ERROR: in selecting compacted file (zip) to be imported!';

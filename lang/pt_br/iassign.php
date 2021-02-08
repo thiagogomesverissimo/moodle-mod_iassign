@@ -184,6 +184,7 @@ $string['empty_comment']                  = 'Comentário vazio ou repetido!';
 $string['empty_file']                     = 'Arquivo vazio';
 $string['empty_legend']                   = '(atividade não foi enviada)';
 $string['enable']                         = 'Habilitado';
+$string['enable_disable_columns']         = 'Habilitar/Desabilitar visualização em colunas';
 $string['er_file_not_selected_to_delete'] = 'ERRO: selecione os arquivos para excluir!';
 $string['er_file_not_selected_to_export'] = 'ERRO: selecione os arquivos para exportar!';
 $string['er_file_not_selected_to_import'] = 'ERRO: selecione o arquivo compactado (zip) para importar!';
