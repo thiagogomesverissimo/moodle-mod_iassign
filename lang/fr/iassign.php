@@ -444,6 +444,7 @@ $string['no_new_comment']                 = 'Messages lus';
 $string['no_permission_iassign']          = 'Les visiteurs ne peuvent voir que des activités!';
 $string['not_post']                       = 'Pas envoyé';
 $string['not_submissions_activity']       = 'Pas d\essaies pour cette tâche.';
+$string['notifications']                  = 'Notifications';
 $string['null_file']                      = 'Pas de ficher trouvé';
 $string['number_submissions']             = 'Numéro d\essaies de cette têche :';
 $string['ok_import_ilm_version']          = 'L\'IMA a été importé avec succès!';

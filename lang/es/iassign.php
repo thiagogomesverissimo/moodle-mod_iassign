@@ -445,6 +445,7 @@ $string['no_new_comment']                 = 'Recados leídos';
 $string['no_permission_iassign']          = '¡Los visitantes solo pueden ver actividades!';
 $string['not_post']                       = 'No fue enviado';
 $string['not_submissions_activity']       = 'No hay envios relacionados a esta tarea.';
+$string['notifications']                  = 'Notifications';
 $string['null_file']                      = 'Fichero no fue enviado';
 $string['number_submissions']             = 'Número de envios relacionados a esta tarea:';
 $string['ok_import_ilm_version']          = '¡El iMA fue importado exitosamente!';
