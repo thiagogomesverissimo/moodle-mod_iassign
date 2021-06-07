@@ -367,6 +367,7 @@ $string['ilm_info_help']                  = 'Gerenciador de iMA';
 $string['ilm_manager_title']              = 'Repositório iTarefa';
 $string['ilm_type']                       = 'Selecione o tipo de iMA (Java ou HTML5)';
 $string['ilm_type_help']                  = 'Por favor, selecione tipo do iMA:<br> - JAVA: geralmente o pacote na forma de um arquivo JAR;<br> - HTML5: geralmente um pacote TGZ ou ZIP contendo o diretório do iMA em HTML5';
+$string['import_activity']                = 'Importar atividade';
 $string['import_file']                    = 'Arquivo da atividade {$a}ou arquivo compactado (zip):';
 $string['import_ilm']                     = 'Importar iMA';
 $string['import_ilm_help']                = 'Importar iMA';

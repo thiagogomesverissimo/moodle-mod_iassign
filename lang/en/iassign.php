@@ -367,6 +367,7 @@ $string['ilm_info_help']                  = 'Tools to manage iLM (edit, remove, 
 $string['ilm_manager_title']              = 'Interactive Activities Manager';
 $string['ilm_type']                       = 'Select iLM type (Java or HTML5)';
 $string['ilm_type_help']                  = 'Please, select the iLM type:<br> - Java: usually a package with a JAR file<br> - HTML5: usually a package with a directory inside';
+$string['import_activity']                = 'Import activity';
 $string['import_file']                    = 'File Activity {$a} or compressed (zip):';
 $string['import_ilm']                     = 'Import iLM';
 $string['import_ilm_help']                = 'Import iLM';
