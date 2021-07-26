@@ -1,229 +1,254 @@
-var menu1, menu2, menu3, menu4;
-var m_info, m_world, m_menu, m_back, m_help;
-var beepSound;
+/******************************
+ * This file holds game states.
+ ******************************/
 
-var words;
-var lbl_game;
-var menuState={
-    create: function() {
-        
-        // Creating sound variable
-        beepSound = game.add.audio('sound_beep');
-        
-        // Reading dictionary
-        words = game.cache.getJSON('dictionary');
-        
-        // Setting title
-        var style = { font: "32px Arial", fill: "#00804d", align: "center" };
-        var title = game.add.text(this.game.world.centerX, 80, words.menu_title, style);
-        title.anchor.setTo(0.5,0.5);
-        
-        // game selection text
-        var style_game = { font: "27px Arial", fill: "#003cb3", align: "center" };
-        lbl_game = game.add.text(this.game.world.centerX, 110, "", style_game);
-        lbl_game.anchor.setTo(0.5,0.5);
-        
-        // Menu options
-         //information label
-        m_info = game.add.text(14, 53, "", { font: "20px Arial", fill: "#330000", align: "center" });
-          // Return to language button
-        
-        // Remove language icon ::Igor
-        m_world = game.add.sprite(10, 10, 'about'); 
-        m_world.inputEnabled = true;
-        m_world.input.useHandCursor = true;
-        m_world.events.onInputDown.add(this.loadState, {state: "boot", beep: beepSound});
-        m_world.events.onInputOver.add(this.showOption, {message: words.menu_world});
-        m_world.events.onInputOut.add(this.showOption, {message: ""});
-                
-        // List buttons
-        menu1 = game.add.sprite(this.game.world.centerX + 10, this.game.world.centerY - 70, 'game1c');
-        menu2 = game.add.sprite(this.game.world.centerX + 160, this.game.world.centerY - 70, 'game2c');
-        menu3 = game.add.sprite(this.game.world.centerX + 10, this.game.world.centerY + 90, 'game3c');
-        menu4 = game.add.sprite(this.game.world.centerX + 160, this.game.world.centerY + 90, 'game4c');
-        
-        menu5 = game.add.sprite(this.game.world.centerX - 350, this.game.world.centerY - 70, 'game1s');
-        menu6 = game.add.sprite(this.game.world.centerX - 200, this.game.world.centerY - 70, 'game2s');
-        menu7 = game.add.sprite(this.game.world.centerX - 350, this.game.world.centerY + 90, 'game3s');
-        menu8 = game.add.sprite(this.game.world.centerX - 200, this.game.world.centerY + 90, 'game4s');
-        
-        menu9 = game.add.sprite(this.game.world.centerX + 350, this.game.world.centerY -70, 'game5s');
-        
-        // Buttons actions
-        menu1.anchor.setTo(0.5, 0.5);
-        menu1.inputEnabled = true;
-        menu1.input.useHandCursor = true;
-        menu1.events.onInputDown.add(this.loadGame,{num:1, beep: beepSound, shape : "Circle", label : true});
-        menu1.events.onInputOver.add(this.showTitle,{num:1, beep: beepSound, shape : "Circle", label : true});
-        menu1.events.onInputOut.add(this.clearTitle);
-        
-        menu2.anchor.setTo(0.5, 0.5);
-        menu2.inputEnabled = true;
-        menu2.input.useHandCursor = true;
-        menu2.events.onInputDown.add(this.loadGame,{num:2, beep: beepSound, shape : "Circle", label : false});
-        menu2.events.onInputOver.add(this.showTitle,{num:2, beep: beepSound, shape : "Circle", label : false});
-        menu2.events.onInputOut.add(this.clearTitle);
-        
-        menu3.anchor.setTo(0.5, 0.5);
-        menu3.inputEnabled = true;
-        menu3.input.useHandCursor = true;
-        menu3.events.onInputDown.add(this.loadGame,{num:3, beep: beepSound, shape : "Circle", label : true});
-        menu3.events.onInputOver.add(this.showTitle,{num:3, beep: beepSound, shape : "Circle", label : true});
-        menu3.events.onInputOut.add(this.clearTitle);
-        
-        menu4.anchor.setTo(0.5, 0.5);
-        menu4.inputEnabled = true;
-        menu4.input.useHandCursor = true;
-        menu4.events.onInputDown.add(this.loadGame,{num:4, beep: beepSound, shape : "Circle", label : false});
-        menu4.events.onInputOver.add(this.showTitle,{num:4, beep: beepSound, shape : "Circle", label : false});
-        menu4.events.onInputOut.add(this.clearTitle);
-        
-        menu5.anchor.setTo(0.5, 0.5);
-        menu5.inputEnabled = true;
-        menu5.input.useHandCursor = true;
-        menu5.events.onInputDown.add(this.loadGame,{num:1, beep: beepSound, shape : "Square", label : true});
-        menu5.events.onInputOver.add(this.showTitle,{num:1, beep: beepSound, shape : "Square", label : true});
-        menu5.events.onInputOut.add(this.clearTitle);
-        
-        menu6.anchor.setTo(0.5, 0.5);
-        menu6.inputEnabled = true;
-        menu6.input.useHandCursor = true;
-        menu6.events.onInputDown.add(this.loadGame,{num:2, beep: beepSound, shape : "Square", label : false});
-        menu6.events.onInputOver.add(this.showTitle,{num:2, beep: beepSound, shape : "Square", label : false});
-        menu6.events.onInputOut.add(this.clearTitle);
-        
-        menu7.anchor.setTo(0.5, 0.5);
-        menu7.inputEnabled = true;
-        menu7.input.useHandCursor = true;
-        menu7.events.onInputDown.add(this.loadGame,{num:3, beep: beepSound, shape : "Square", label : true});
-        menu7.events.onInputOver.add(this.showTitle,{num:3, beep: beepSound, shape : "Square", label : true});
-        menu7.events.onInputOut.add(this.clearTitle);
-        
-        menu8.anchor.setTo(0.5, 0.5);
-        menu8.inputEnabled = true;
-        menu8.input.useHandCursor = true;
-        menu8.events.onInputDown.add(this.loadGame,{num:4, beep: beepSound, shape : "Square", label : false});
-        menu8.events.onInputOver.add(this.showTitle,{num:4, beep: beepSound, shape : "Square", label : false});
-        menu8.events.onInputOut.add(this.clearTitle);
-        
-        menu9.anchor.setTo(0.5, 0.5);
-        menu9.inputEnabled = true;
-        menu9.input.useHandCursor = true;
-        menu9.events.onInputDown.add(this.loadGame,{num:5, beep: beepSound, shape : "Square", label : false});
-        menu9.events.onInputOver.add(this.showTitle,{num:5, beep: beepSound, shape : "Square", label : false});
-        menu9.events.onInputOut.add(this.clearTitle);
+/** [MAIN MENU STATE] Screen where the user can select a game.
+ * 
+ * @namespace
+ */
+const menuState = {
 
-        // Floor
-        for(var i=0;i<9;i++){
-            game.add.image(i*100, 501, 'floor');
-        }
-        
-        // ::Igor
-        this.num = parseInt(jogo.num);
-        oneShape = jogo.shape;
-        this.shape= jogo.shape;
-        oneLabel = jogo.label;
-        oneType = jogo.modo;
-        twoType = jogo.modo;
-        
-        if( (this.num==1 || this.num==2) && this.shape=="Circle"){
-            game.state.start('menuCOne');
-        }
-        if( (this.num==3 || this.num==4) && this.shape=="Circle"){
-            game.state.start('menuCOne');
-        }
-        if( (this.num==1 || this.num==2) && this.shape=="Square"){
-            game.state.start('menuSOne');
-        }
-        if( (this.num==3 || this.num==4) && this.shape=="Square"){
-            game.state.start('menuSOne');
-        }
-        if( this.num==5 && this.shape=="Square"){
-            game.state.start('menuSTwo');
-        }
-        // ::Igor
+  /**
+   * Preloads media for current state
+   */
+  preload: function () {
 
-        
-    },
-    
-    loadGame: function(){
-        this.beep.play();
-        if( (this.num==1 || this.num==2) && this.shape=="Circle"){
-            oneShape = this.shape;
-            oneLabel = this.label;
-            oneType = "A";
-            game.state.start('menuCOne');
+    // LOADING MEDIA
+    game.load.image(url.menu.image);
+    game.load.sprite(url.menu.sprite);
+
+  },
+
+  /**
+   * Main code
+   */
+  create: function () {
+
+    // FOR MOODLE
+    if (moodle && iLMparameters.iLM_PARAM_SendAnswer == 'false') { // Student role
+
+      playerName = game.lang.student; // TODO pegar o nome do aluno no bd do moodle
+      getiLMContent();
+
+    } else {
+
+      // FOR MOODLE
+      if (moodle && iLMparameters.iLM_PARAM_SendAnswer == 'true') playerName = game.lang.professor;
+
+      // Background color
+      game.add.geom.rect(0, 0, defaultWidth, defaultHeight, undefined, 0, colors.blueBckg, 1);
+      // Floor
+      for (let i = 0; i < defaultWidth / 100; i++) { game.add.image(i * 100, defaultHeight - 100, 'floor'); }
+
+      // Overtitle: Welcome, <player name>!
+      game.add.text(defaultWidth / 2, 40, game.lang.welcome + ', ' + playerName + '!', textStyles.h4_brown);
+      // Title : Select a game
+      game.add.text(defaultWidth / 2, 80, game.lang.menu_title, textStyles.h1_green);
+      // Subtitle : <game mode> 
+      this.lbl_game = game.add.text(defaultWidth / 2, 110, '', textStyles.h2_blue_2);
+
+      // Loads navigation icons
+      navigationIcons.add(
+        false, false, false,
+        true, true,
+        false, false);
+
+      // INFO ICONS
+
+      this.menuIcons = [];
+      let infoIcon;
+
+      // --------------------------- GAME ICONS 
+
+      const offset = defaultWidth / (info.gameType.length + 1);
+
+      for (let i = 0, x = offset; i < info.gameType.length; i++, x += offset) {
+
+        const icon = game.add.image(x, defaultHeight / 2 - 70, info.gameTypeUrl[i], 1);
+        icon.anchor(0.5, 0.5);
+
+        icon.gameShape = info.gameShape[i];
+        icon.gameType = info.gameType[i];
+        icon.iconType = 'game';
+
+        this.menuIcons.push(icon);
+
+        // "more information" button
+        infoIcon = game.add.image(x + 70, defaultHeight / 2 - 70 - 80, 'info', 0.6, 0.4);
+        infoIcon.anchor(0.5, 0.5);
+        infoIcon.iconType = 'infoIcon';
+        infoIcon.id = icon.gameType;
+        this.menuIcons.push(infoIcon);
+
+      }
+
+      // --------------------------- INFO BOX
+
+      this.infoBox = document.getElementById('myModal');
+
+      // When the user clicks on the 'x', close the modal
+      document.getElementsByClassName('close')[0].onclick = function () {
+        self.infoBox.style.display = 'none';
+      }
+
+      // When the user clicks anywhere outside of the modal, close it
+      window.onclick = function (event) {
+        if (event.target == self.infoBox) {
+          self.infoBox.style.display = 'none';
         }
-        if( (this.num==3 || this.num==4) && this.shape=="Circle"){
-            oneShape = this.shape;
-            oneLabel = this.label;
-            oneType = "B";
-            game.state.start('menuCOne');
+      }
+
+      this.infoBoxContent = {
+        squareOne: {
+          title: '<b>' + game.lang.game + ':</b> ' + game.lang.square + ' I',
+          body: '<ul>' + game.lang.infoBox_squareOne + '</ul>',
+          img: '<center> <img width=60% src="' + game.image['s1-A'].src + '"./assets/img/info_box/s1-A.png"> </center>'
+        },
+        circleOne: {
+          title: '<b>' + game.lang.game + ':</b> ' + game.lang.circle + ' I',
+          body: '<ul>' + game.lang.infoBox_circleOne + '</ul>',
+          img: '<center> <img width=80% src="' + game.image['c1-A'].src + '"> </center>',
+        },
+        squareTwo: {
+          title: '<b>' + game.lang.game + ':</b> ' + game.lang.square + ' II',
+          body: '<ul>' + game.lang.infoBox_squareTwo + '</ul>',
+          img: '<center> <img width=80% src="' + game.image['s2'].src + '"> </center>',
         }
-        if( (this.num==1 || this.num==2) && this.shape=="Square"){
-            oneShape = this.shape;
-            oneLabel = this.label;
-            oneType = "A";
-            game.state.start('menuSOne');
-        }
-        if( (this.num==3 || this.num==4) && this.shape=="Square"){
-            oneShape = this.shape;
-            oneLabel = this.label;
-            oneType = "B";
-            game.state.start('menuSOne');
-        }
-        if( this.num==5 && this.shape=="Square"){
-            twoShape = this.shape;
-            twoLabel = this.label;
-            twoType = "";
-            game.state.start('menuSTwo');
-        }
-    },
-    showTitle: function(){
-        
-        var title = "";
-        var type = "";
-        
-        if( (this.num==1 || this.num==2) ){
-            type = "A";
-        }
-        if( (this.num==3 || this.num==4) ){
-            type = "B";
-        }
-        if( this.num==5 && this.shape=="Square"){
-            type = "C";
-        }
-        
-        if(this.shape=="Circle"){
-            title += words.circle_name;
-        }else if(this.shape=="Square"){
-            title += words.square_name;
-        }
-        
-        if(type!=""){
-            title  += ", "+words.mode_name+ " "+type;
-        }
-        
-        if(this.label){
-            title += ", " + words.with_name + " " + words.label_name;
-        }else{
-            title += ", " + words.without_name + " " + words.label_name;
-        }
-        
-        lbl_game.text = title;
-    },
-    clearTitle: function(){
-        lbl_game.text = "";
-    },
-    
-    showOption: function(){
-        m_info.text = this.message;
-    },    
-    
-    loadState: function(){
-        this.beep.play();
-        game.state.start(this.state);
+      };
+
+      // ------------- EVENTS
+
+      game.event.add('click', this.onInputDown);
+      game.event.add('mousemove', this.onInputOver);
+
     }
-    
-};
 
+  },
+
+  /**
+   * Displays game menu information boxes.
+   */
+  showInfoBox: function (icon) {
+    self.infoBox.style.display = 'block';
+
+    let msg = '<h3>' + self.infoBoxContent[icon.id].title + '</h3>'
+      + '<p>' + self.infoBoxContent[icon.id].body + '</p>'
+      + self.infoBoxContent[icon.id].img;
+
+    document.getElementById('infobox-content').innerHTML = msg;
+  },
+
+  /**
+   * Saves info from selected game and goes to next state
+   * 
+   * @param {object} icon clicked icon
+   */
+  load: function (icon) {
+
+    if (audioStatus) game.audio.beepSound.play();
+
+    switch (icon.iconType) {
+      case 'infoIcon': self.showInfoBox(icon); break;
+      case 'game':
+        gameShape = icon.gameShape;
+        gameTypeString = icon.gameType;
+        switch (gameTypeString) {
+          case 'squareOne': gameType = squareOne; break;
+          case 'squareTwo': gameType = squareTwo; break;
+          case 'circleOne': gameType = circleOne; break;
+          default: console.error('Game error: the name of the game is not valid.');
+        }
+        self.menuIcons = self.lbl_game.name;
+        game.state.start('customMenu');
+        break;
+    }
+
+  },
+
+  /**
+   * Display the name of the game on screen
+   * 
+   * @param {object} icon icon for the game
+   */
+  showTitle: function (icon) {
+
+    const number = (icon.gameType.slice(-3) == 'One') ? 'I' : 'II';
+
+    self.lbl_game.name = game.lang[icon.gameShape] + ' ' + number;
+
+  },
+
+  /**
+   * Remove the name of the game from screen
+   */
+  clearTitle: function () {
+    self.lbl_game.name = '';
+  },
+
+  /**
+   * Called by mouse click event
+   * 
+   * @param {object} mouseEvent contains the mouse click coordinates
+   */
+  onInputDown: function (mouseEvent) {
+    const x = mouseEvent.offsetX, y = mouseEvent.offsetY;
+
+    // Check menu icons
+    for (let i in self.menuIcons) {
+      // If mouse is within the bounds of an icon
+      if (game.math.isOverIcon(x, y, self.menuIcons[i])) {
+        // Click first valid icon
+        self.load(self.menuIcons[i]);
+        break;
+      }
+    }
+
+    // Check navigation icons
+    navigationIcons.onInputDown(x, y);
+
+    game.render.all();
+  },
+
+  /**
+   * Called by mouse move event
+   * 
+   * @param {object} mouseEvent contains the mouse move coordinates
+   */
+  onInputOver: function (mouseEvent) {
+    const x = mouseEvent.offsetX, y = mouseEvent.offsetY;
+    let overIcon;
+
+    // Check menu icons
+    for (let i in self.menuIcons) {
+      if (game.math.isOverIcon(x, y, self.menuIcons[i])) {
+        overIcon = i;
+        break;
+      }
+    }
+
+    // Update gui
+    if (overIcon) { // If pointer is over icon
+      document.body.style.cursor = 'pointer';
+      if (self.menuIcons[overIcon].iconType == 'game') self.showTitle(self.menuIcons[overIcon]);
+      self.menuIcons.forEach(cur => {
+        if (cur.iconType == self.menuIcons[overIcon].iconType) { // If its in the same icon category
+          if (cur == self.menuIcons[overIcon]) { // If its the icon the pointer is over 
+            cur.scale = cur.originalScale * 1.1;
+          } else {
+            cur.scale = cur.originalScale;
+          }
+        }
+      });
+    } else { // If pointer is not over icon
+      self.clearTitle();
+      self.menuIcons.forEach(cur => { cur.scale = cur.originalScale; });
+      document.body.style.cursor = 'auto';
+    }
+
+    // Check navigation icons
+    navigationIcons.onInputOver(x, y);
+
+    game.render.all();
+  }
+
+};
