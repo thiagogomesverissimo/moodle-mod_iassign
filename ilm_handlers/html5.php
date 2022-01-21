@@ -144,7 +144,7 @@ class html5 implements ilm_handle {
     } // public static function build_ilm_tags($ilm_id, $options = array())
 
 
-  public static function show_ilm_commands() {
+  public static function show_ilm_commands () {
     $html = "<script>function full_screen() {
   if('fullscreenEnabled' in document || 'webkitFullscreenEnabled' in document || 'mozFullScreenEnabled' in document || 'msFullscreenEnabled' in document) {
     if(document.fullscreenEnabled || document.webkitFullscreenEnabled || document.mozFullScreenEnabled || document.msFullscreenEnabled) {
@@ -170,12 +170,12 @@ class html5 implements ilm_handle {
     $html .= "<div id='fullscreen' style='width: 800px;text-align: right;'><div onClick='full_screen()' style='color: blue; cursor: pointer; display: contents;'>".get_string('full_screen', 'iassign')."</div></div>";
 
     return $html;
-  }
+    } // public static function show_ilm_commands()
 
-  /// Exibe a atividade no iLM
+
+  /// Presents the iLM content (content inside iLM)
   //  @calledby locallib.php : view_iLM(...)
   public static function show_activity_in_ilm ($iassign_statement_activity_item, $student_answer, $enderecoPOST, $view_teacherfileversion) {
-
     global $USER, $CFG, $COURSE, $DB, $OUTPUT;
 
     $special_param1 = $iassign_statement_activity_item->special_param1;
@@ -192,15 +192,18 @@ class html5 implements ilm_handle {
       $fs = get_file_storage();
       $files = $fs->get_area_files($context->id, 'mod_iassign', 'exercise', $iassign_statement_activity_item->id); // iassign_statement_activity_item = table 'iassign_statement'
       if ($files) {
+        //TODO To be revised? 'files.filename' has '.' is only path (not the file)
         foreach ($files as $value) {
-          if ($value->get_filename() != '.')
+          if ($value->get_filename() != '.') {
             $fileid = $value->get_id();
+            break; // found => finish
+            }
           }
         }
       if (!$fileid) { // 'Something is wrong. Maybe your teacher withdrew this exercise file. Please, inform your teacher.';
         print iassign::warning_message_iassign('error_exercise_removed') . "<br/>\n"; // I couldn't find the file in table 'files'!
         }
-      }
+      } // if ($view_teacherfileversion)
 
     $ilm_name = strtolower($ilm->name);
     $extension = iassign_utils::filename_extension($ilm_name);
@@ -271,7 +274,7 @@ class html5 implements ilm_handle {
   window.flagclick = false;
   // ./mod/iassign/ilm/ivprog-html/js/services.js : call this to define the variable 'evaluationResult'
   function getEvaluationCallback (evaluation) {
-    let submissionbehavior = ".$ilm->submissionbehavior.";
+    let submissionbehavior = " . $ilm->submissionbehavior . ";
     evaluationResult = evaluation;
     //leo 2017/11/22 strAnswer = window.frames.iLM.getAnswer();
     strAnswer = window.frames[0].getAnswer();      
@@ -346,8 +349,9 @@ class html5 implements ilm_handle {
     //D alert('./mod/iassign/ilm_handlers/html5.php: 1 window.frames[0].getAnswer()=' + window.frames[0].getAnswer()); //
     //D </script>\n";
 
-    if (!isguestuser() && $iassign_statement_activity_item->type_iassign != 1
-    && ($ilm->editingbehavior == 1 || ($ilm->editingbehavior == 0 && !in_array($_GET['action'], array('viewsubmission', 'view'))))) {
+    // "iassign_statement_activity_item.type_iassign" == 1 => is activity of type "example" - not submit button for submission
+    if (!isguestuser() && $iassign_statement_activity_item->type_iassign != 1 &&
+        ($ilm->editingbehavior == 1 || ($ilm->editingbehavior == 0 && !in_array($_GET['action'], array('viewsubmission', 'view'))))) {
 
       $iassign .= " <input type='hidden' name='iLM_PARAM_ArchiveContent' value=''>\n";
       $iassign .= " <input type='hidden' name='iLM_PARAM_ActivityEvaluation' value=''>\n";
@@ -361,20 +365,21 @@ class html5 implements ilm_handle {
 
       //$iassign .= "<p><textarea rows='2' cols='60' name='submission_comment'></textarea></p>\n";
       $iassign .= "<center>\n<!-- load button -->\n" .
-      " <br> <br> <button $disabled_button class='btn btn-primary' type=button value='" . get_string('submit_iassign', 'iassign') . "' onClick = 'window.flagclick = true; window.jsAnalyseAnswer();' title='" .
-      get_string('message_submit_iassign', 'iassign') . "'>" . get_string('submit_iassign', 'iassign') . "</button> <i id='check-message-success-submission' class='fa fa-check' aria-hidden='true' style='position: absolute; color: green; font-size: 2.0rem; margin-left: 1rem; visibility: hidden;'><span style='font-size: 1.0rem;'>".get_string('get_answer', 'iassign')."</span></i><i id='error-message-submission' class='fa fa-times' aria-hidden='true' style='position: absolute; color: red; font-size: 2.0rem; margin-left: 1rem; visibility: hidden;'><span style='font-size: 1.0rem;'>".get_string('error_insert_submissions', 'iassign')."</span></i>\n" . " <div class='spinner-border' style='position: absolute; margin-left: 1rem; visibility: hidden;' id='spinner-loading' role='status'>
-        <span class='sr-only'>Loading...</span>
+        " <br> <br> <button " . $disabled_button . " class='btn btn-primary' type=button value='" . get_string('submit_iassign', 'iassign') . "' " .
+        " onClick = 'window.flagclick = true; window.jsAnalyseAnswer();' title='" . get_string('message_submit_iassign', 'iassign') . "'>" .
+        get_string('submit_iassign', 'iassign') . "</button> <i id='check-message-success-submission' class='fa fa-check' aria-hidden='true' " .
+        " style='position: absolute; color: green; font-size: 2.0rem; margin-left: 1rem; visibility: hidden;'><span style='font-size: 1.0rem;'>" .
+        get_string('get_answer', 'iassign') . "</span></i><i id='error-message-submission' class='fa fa-times' aria-hidden='true' " .
+        " style='position: absolute; color: red; font-size: 2.0rem; margin-left: 1rem; visibility: hidden;'><span style='font-size: 1.0rem;'>" .
+        get_string('error_insert_submissions', 'iassign') . "</span></i>\n" . " <div class='spinner-border' style='position: absolute; margin-left: 1rem; visibility: hidden;' " .
+        " id='spinner-loading' role='status'><span class='sr-only'>Loading...</span>
       </div> </center>\n";
-      
-
-    } // if (!isguestuser() && $iassign_statement_activity_item->type_iassign != 1)
+      } // if (!isguestuser() && $iassign_statement_activity_item->type_iassign != 1)
     elseif ($ilm->editingbehavior == 0 && $student_answer) {
-      
-      $iassign .= "<center><br><a href=\"view.php?action=repeat&id=".$_GET['id']
-            ."&iassign_current=".$_GET['iassign_current']."\">
-              <button type='button' class='btn btn-success' value='".get_string('repeat', 'iassign')."'>".get_string('repeat', 'iassign')."</button></a></center>";
-    }
-    
+      $iassign .= "<center><br><a href=\"view.php?action=repeat&id=" . $_GET['id'] . "&iassign_current=" . $_GET['iassign_current'] . "\"> \n" .
+        "    <button type='button' class='btn btn-success' value='" . get_string('repeat', 'iassign') . "'>" . get_string('repeat', 'iassign') . "</button></a></center>\n";
+      }
+
     $iassign .= "</form></center>\n\n";
     return $iassign;
     } // public static function show_activity_in_ilm($iassign_statement_activity_item, $student_answer, $enderecoPOST, $view_teacherfileversion)
