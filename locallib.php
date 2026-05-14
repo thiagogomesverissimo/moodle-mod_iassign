@@ -4,8 +4,17 @@
  * This class provides all the functionality for an ia (interactive activities).
  *
  * Release Notes:
+ * - v 5.0.0 2027/06/27
+ *   + Fix use of Linux separator "/" in favor of DIRECTORY_SEPARATOR (allow Win server use)
+ *   + Improved iAssign report: now is possible to see students' submission even of "tests" (not only "exercises")
+ * 
+ * - v 4.9.9 2023/04/20
+ *   + Fix in ias:={iassign_statement}/{files}:=f association. Methods in 'files_functions.php' to try associations: f.itemid=ias.id or f.itemid=ias.file (old)
+ *     Mainly in 'add_edit_iassign()'
+ * 
  * - v 4.9.8 2022/09/15
  *   + Fix iLM edition (now is possible to update fields 'reevaluate', 'editingbehavior' and 'evaluate' of table 'iassign_ilm')
+ * 
  * - v 4.9.7 2022/02/11
  *   + Try to fix teacher edit of activity changing 'statement.id' to 'statement.file' in 'add_edit_iassign()';
  *   + Changed fix to activities order in 'show_iassign()', from "student view" to "teacher view"
@@ -114,12 +123,13 @@
  * - v 2.5 2013/07/12
  *   + Change iLM settings for accept versions (ilm_settings::new_file_ilm, ilm_settings::new_ilm, ilm_settings::edit_ilm, ilm_settings::copy_new_version_ilm).
  *   + Insert new informations in iLMs table: created date, modified date, author, version, modified date of JAR (ilm_settings::view_ilm).
- *   + Added support for PHP 7.0 Constructors and fallback for previous Moodle Versions (<3.1) - Márcio
+ *   + Added support for PHP 7.0 Constructors and fallback for previous Moodle Versions (<3.1) (@contributor Ma'rcio Passos)
  *
  * @author Patricia Alves Rodrigues
- * @author Leônidas O. Brandão
- * @contributor Igor Moreira Félix (2018-)
- * @contributor Márcio de Lima Passos (2014)
+ * @author Leo^nidas de Oliveira Branda~o
+ * @contributor Igor Moreira Fe'lix (2018-)
+ * @contributor Ma'rcio de Lima Passos (2014)
+ * @version v 4.9.9 2023/04/20
  * @version v 4.9.2 2019/03/13
  * @version v 4.8 2016/05/12
  * @package mod_iassign_lib
@@ -139,6 +149,7 @@ $CONF_WWW = 1; //TODO get iLM (JAR) from WWW, avoiding MoodleData
 /// Standard base class for all iAssign
 //  Basic class to iAssign block of activities
 class iassign {
+
   var $cm;
   var $course;
   var $iassign;
@@ -151,9 +162,11 @@ class iassign {
   var $action;
   var $iassign_submission_current;
   var $userid_iassign;
-  var $bottonPost;
+  var $allowPostButton;
   var $write_solution;
   var $view_iassign;
+  var $coursecontext, $return; // if missing, PHP8 launch warning bellow
+  // Attention with PHP8: Deprecated: Creation of dynamic property iassign::X is deprecated in /var/www/html/saw/mod/iassign/locallib.php on line Y
 
   // 3.1 update PHP 7.0 compatibility for all moodle versions
   //D public function iassign($iassign, $cm, $course) { self::__construct($iassign, $cm, $course); }
@@ -211,12 +224,60 @@ class iassign {
     $this->striassign = get_string('modulename', 'iassign');
     $this->striassigns = get_string('modulenameplural', 'iassign');
     $this->return = $CFG->wwwroot . "/mod/iassign/view.php?id=" . $this->cm->id;
-    $this->bottonPost = 0;
+    $this->allowPostButton = 0; // hide submit button
     $this->view_iassign = optional_param('action', false, PARAM_BOOL);
     $this->activity = new activity(optional_param('iassign_current', NULL, PARAM_TEXT)); // this is the activity inside iAssign block (content file)
 
     $this->view();
     } // function __construct($iassign, $cm, $course)
+
+
+
+  //DEBUG To be used in debug process
+  //DEBUG Present the calling stack
+  function generateCallTrace () { //DEBUG
+    $e = new Exception();
+    $trace = explode("\n", $e->getTraceAsString());
+    // reverse array to make steps line up chronologically
+    $trace = array_reverse($trace);
+    array_shift($trace); // remove {main}
+    array_pop($trace); // remove call to this method
+    $length = count($trace);
+    $result = array();   
+    for ($i = 0; $i < $length; $i++) {
+      $result[] = ($i + 1)  . ')' . substr($trace[$i], strpos($trace[$i], ' ')); // replace '#someNum' with '$i)', set the right ordering
+      }
+    return "\t" . implode("\n\t", $result);
+    }
+
+  //DEBUG "code_to_write_file_through_javascript_calling"
+  function code_to_write_file_through_javascript_calling () {
+    // Copy this code in any point to debug JavaScript calling
+    // Used to write data in /mod/iassign/ilm_debug/
+    // Usefull when view() is called through JavaScript
+    //leo REMOVER! xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+    // function write_comment_submission(): 5610/9739
+    // if (!empty($submission_comment) && (strcmp($str1, $str2) != 0)) // there is comment and it is different from "previous"
+    require_once("ilm_debug/escreva.php");
+    $jj = 0; for ($ii=0; $ii<100000; $ii++) $jj += 1; //retardo para diferencia $timestamp de "view.php" e de "locallib.php"
+    $userid = $USER->id;
+    $data = date('Y_m_d_h_s');
+    $timestamp = time(); // timestamp
+    if (!isset($iassign_submission_current)) $iassign_submission_current = $_GET["iassign_submission_current"]; // http://localhost/saw/mod/iassign/view.php?action=viewsubmission&id=26981&iassign_submission_current=35665&userid_iassign=10823&iassign_current=6848&view_iassign=1&row=6&column=2
+    if (!isset($iassign_current))            $iassign_current            = $_GET["iassign_current"];            // iassign_current
+    if (!isset($id))                         $id                         = $_GET["id"];                         // id  => course_modules.id : course_modules.instance = iassign.id
+    // http://localhost/saw/mod/iassign/view.php?action=viewsubmission&id=26981&iassign_submission_current=35665&userid_iassign=10823&iassign_current=6848&view_iassign=1&row=6&column=2
+    // course_modules : id , course , module , instance = 6981 , 519 , 9 , 1787
+    $texto  = " userid=" . $userid . ", data=" . $data . ", timestamp=" . $timestamp . "\n id=" . $id . ", iassign_submission_current=" . $iassign_submission_current . ", iassign_current=" . $iassign_current . "\n";
+    $texto .= " this->action = " . (isset($this->action) ? $this->action : "<>") . "\n";
+    $contexto = $this->generateCallTrace(); // debug_backtrace()
+    //$resp = writeContent("", "", "comentario_write_comment_submission_leo.txt", $texto);
+    $resp = writeContent("", "", "comentario_locallib_view.txt", $contexto . "\n" . $texto);
+    //leo REMOVER! xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx   
+    //PHP8.4 Warning: Undefined variable $id_submission in      /var/www/html/saw/mod/iassign/locallib.php on line 276
+    //PHP8.4 Warning: Undefined variable $sum_comment in        /var/www/html/saw/mod/iassign/locallib.php on line 276
+    //PHP8.4 Warning: Undefined variable $submission_comment in /var/www/html/saw/mod/iassign/locallib.php on line 276
+    }
 
 
   /// Show iAssign by using the security filter (temporary data on '*_iassign_security')
@@ -233,9 +294,16 @@ class iassign {
 
     // '$this' has : iassign Object = cm ; course ; iassign ; striassign ; striassigns ; context ; activity ; iassign_up ; iassign_down ; action ; ... ; coursecontext ; return
     // If this user has no capability to View 'iassign': stop here
-    require_capability('mod/iassign:view', $this->context);
+    require_capability('mod/iassign:view', $this->context); // /lib/accesslib.php: if (!has_capability($capability, $context, $userid, $doanything))
+    // /lib/accesslib.php [873/5177]: function require_capability($capability, context $context, $userid = null, $doanything = true, $errormessage = 'nopermissions', $stringfile = '')
+    // /lib/accesslib.php [432/5177]: function has_capability($capability, context $context, $user = null, $doanything = true) {
 
-    // Trigger module view event
+    //DEBUG To debug JavaScript calling, copy here the code in code_to_write_file_through_javascript_calling()
+    // Use code to write data in /mod/iassign/ilm_debug/
+    // Usefull when view() is called through JavaScript
+    // Put here the code "code_to_write_file_through_javascript_calling"
+
+    // Trigger module view event - in lib/classes/event/base.php!create(array $data = null)
     $event = \mod_iassign\event\course_module_viewed::create(array(
       'objectid' => $this->iassign->id,
       'context' => $this->context
@@ -274,11 +342,12 @@ class iassign {
     // down - move down activity (mover atividade para baixo)
     // visible - view/hide activity (exibir/ocultar atividade)
     // delete - delete activity (excluir atividade)
-    // deleteyes - confirms exclusion of activity (confirma exclusão de atividade)
-    // deleteno - does not erase activity (não apaga atividade)
+    // deleteyes - confirms exclusion of activity (confirm the activity exclusion)
+    // deleteno - does not erase activity (do not erase activity)
     // add - add activity (adicionar atividade)
     // edit - edit activity (modificar atividade)
 
+    // Role 'teacher': reach this point if the user has role 'teacher' above
     $action_iassign = array(
       'newcomment' => '$this->add_comment();',
       'view' => '$this->view_iassign_current();',
@@ -290,12 +359,14 @@ class iassign {
       'download_all_answer' => '$this->export_package_answer();',
       'notifications' => '$this->view_notifications();');
 
-    $action_iassign_limit = array(
+    // Role 'nonediting-teacher': reach this point if the user has role 'nonediting-teacher'
+    $action_iassign_limit = array( // user with no capacity 'mod/iassign:editiassign' (e.g. 'nonediting-teacher')
       'view' => '$this->view_iassign_current();',
-      //'newcomment' => '$this->get_answer();',
+      'newcomment' => '$this->add_comment();',              // this is necessary to allow "noneditingteacher" to send "new comment" in the student submission
       'viewsubmission' => '$this->view_iassign_current();',
       'edit_status' => '$this->edit_status();',
       'edit_grade' => '$this->edit_grade();',
+      'stats_student' => '$this->stats_students();',        // this is necessary to allow "noneditingteacher" to see iAssign survey
       'export_csv' => '$this->export_csv();',
       'report' => '$this->report();',
       'print' => '$this->report();',
@@ -329,22 +400,120 @@ class iassign {
 
     $action_iassign_restricted = array_merge($restricted, $action_iassign_limit, $action_iassign);
 
+    $action = $this->action;
+    $array_teacher = array("edit", "delete", "visible", "firstdown", "up", "down", "duplicate_activity");
+    if (in_array($action, $array_teacher) && !has_capability('mod/iassign:editiassign', $this->context, $USER->id)) { //TODO block when editing (probably block must be in "add_edit_iassign()"
+      // Invalid access!!! Perhaps the message 'invalidsection'='Invalid section.' is more explainable?
+      // Capabilities 'mod/iassign:editiassign' and 'mod/iassign:editiassign' are similar, the first one is more permissive
+      // allowing 'teacher' (the second starts with 'editingteacher').
+      // redirect(new moodle_url('/admin/index.php'));
+      print_error('accessdenied', 'admin', $CFG->wwwroot . "/" . $CFG->admin); // ./lang/en/admin.php: "Access denied"
+      exit; // additional security...
+      // $this->userid_iassign = $USER->id;
+      }
+
     // On depends the user's capability: precedence to edit power ('editiassign'); after to analyse ('evaluateiassign'); otherwise only view (any other).
-    if (has_capability('mod/iassign:editiassign', $this->context, $USER->id)) { //xxxxxxxxxxxxxxxxxxxxxxxxxxx
+    if (has_capability('mod/iassign:editiassign', $this->context, $USER->id)) {
       // When teacher is seeing student solution. By 'viewsubmission' goes to the function 'view_iassign_current()'
       eval($action_iassign_restricted[$this->action]); // Now load 'view_iassign_current()' with 'viewsubmission' or 'new_iassign($param)' by '$this->add_edit_iassign()'
       }
     elseif (has_capability('mod/iassign:evaluateiassign', $this->context, $USER->id)) {
-      eval($action_iassign_limit[$this->action]);
+      //D echo "locallib.php: this->action=" . $this->action . "<br/>action_iassign_limit[]="; print_r($action_iassign_limit); echo "<br/>";
+      if (isset($action_iassign_limit[$this->action]))
+        eval($action_iassign_limit[$this->action]); // if the permission 'stats_student' is missing in $action_iassign_limit = array(...) this helps
       }
-      else { // Student reaches this point
-        // When student do/redo activity: do => action = "view"; redo => action = "repeat"
-        // Arrive here with: "get_answer"; "view"
-        if (isset($action_iassign[$this->action])) // avoid error if non capable user try direct acess
-          eval($action_iassign[$this->action]); // Now load 'view_iassign_current()' with 'view'
-          }
+    else { // Student reaches this point
+      // When student do/redo activity: do => action = "view"; redo => action = "repeat"
+      // Arrive here with: "get_answer"; "view"
+      if (isset($action_iassign[$this->action])) // avoid error if non capable user try direct acess
+        eval($action_iassign[$this->action]); // Now load 'view_iassign_current()' with 'view'
+      }
 
     } // function action()
+
+
+  //2022: ---------------------------------------------------------------------------------------------------------------------------------
+  //2022: Recuperacao {files} {iassign_statement}
+  //2022/02 see_all_files_context($context, $DB)
+
+
+  /// Temporary: fix 'iassign_statement.filesid' and 'files.itemid' (iassign_statement.filesid <- files.id; files.itemid <- iassign_statement.id)
+  //  First version of iAssign used a random value to associate 'files.itemid' with 'iassign_statement.file'
+  //  @calledby locallib.php ! get_update_files($context_id, $component, $filearea, $iassign_statement)
+  static function update_iassign_statement_files ($iassign_statement_id, $context_id, $component, $filearea, $files_itemid) {
+    global $DB; //2022: echo "update_iassign_statement_files:<br/>";//D2022
+    // $files = $DB->get_records("files", array("component" => "mod_iassign", "filearea" => "exercise", "contextid" => $context_id, "itemid" => $files_itemid)); // contextid=1390 ; itemid=400 ;
+    // $sql_query = "SELECT * FROM {files} WHERE component='mod_iassign' AND filearea='exercise' AND contextid=" . $context_id . " AND filename<>'.' AND itemid=" . $files_itemid;
+    $sql_query = "SELECT * FROM {files} WHERE component='mod_iassign' AND filearea='exercise' AND contextid=" . $context_id . " AND itemid=" . $files_itemid;
+    $elem_in_files = $DB->get_records_sql($sql_query);
+    if (!$elem_in_files) {
+      print "Vazio! <br/>"; //TODO: se mantiver, internacionalizar!
+      return NULL;
+      }
+    // if (count($elem_in_files)>1) { echo "Problema! Mais de um arquivo!<br/>"; return NULL; }
+    //2022: echo "#files=" . count($elem_in_files) . ": "; // print_r($elem_in_files); echo "<br/>";//D2022
+    foreach ($elem_in_files as $element_file) { // since ID is greater than 0, only "$file1 = $elem_in_files[0]" will not work!
+      if ($element_file->filename != '.') { // If not '.' is the actual file
+        $file1 = $element_file; // this '$file1' has the 'hashcontent' of the real file content, then it will be used to update 'iassign_statement.filesid' <- 'files.id'
+        }
+      // Update 'files.itemid' with 'iassign_statement.id'
+      $newentry = new stdClass();
+      $newentry->id = $element_file->id; $newentry->itemid = $iassign_statement_id;
+      //2022: if (!$DB->update_record('files', $newentry)) print_error('error_update', 'iassign');
+      }
+    // Update 'iassign_statement.filesid' with 'files.id'
+    $newentry = new stdClass();
+    $newentry->id = $iassign_statement_id; $newentry->filesid = $file1->id;
+
+    //2022: if (!$DB->update_record('iassign_statement', $newentry)) print_error('error_update', 'iassign');
+    } // static function update_iassign_statement_files($iassign_statement_id, $context_id, $component, $filearea, $files_itemid)
+
+
+  //TODO
+  //TODO Remover funcao 'get_update_files(.)' em favor do 'files_functions.php!update_iassignstatement_files(.)' ???????????
+  //TODO
+  /// Get file from table 'files', if 'files.itemid != iassign_statement.id' then update 'files.itemid' with 'iassign_statement.id'
+  //  Usually 'context.instanceid' is 'course_modules.id' and 'course_modules.instance = iassign.id'
+  //  However since iAssign is a "block of actual activities" from "iassign_statement", we store in 'files.itemid' the 'iassign_statement.id'
+  //  @calledby function add_edit_iassign(): if ($this->action == 'edit'): to edit iAssign activity with "$files_list = iassign::get_update_files(...)"  [2721/9504]
+  static function get_update_files ($context_id, $component, $filearea, $iassign_statement, $fs) {
+    // $fs is the reference to all files in Moodle data
+    //leo //REMOVE
+    echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context_id . ", " . $component . ", " . $filearea . ", " . 
+      "id=" . $iassign_statement->id . ", file=" . $iassign_statement->file . ", filesid=" . $iassign_statement->filesid .
+      ", iassign_ilmid =" . $iassign_statement->iassign_ilmid . ",name=" . $iassign_statement->name . "<br/>\n";//D2022
+    $msgAux = "";
+    $must_update_files_itemid = 0; // if changed to 1 => must update {files}.itemid; depois muda para $iassign_statement->filesid
+    // To consider old versions with improper association 'files.itemid': try 'iassign_statement.id' (correct one), 'iassign_statement.file' and 'iassign_statement.filesid'
+    // Correct association: {files}->itemid = $iassign_statement->id and {files}->id=$iassign_statement->fileid;
+    $files = $fs->get_area_files($context_id, $component, $filearea, $iassign_statement->id); // try: 'iassign_statement.id'
+    if (!$files) { // Could not find with 'iassign_statement.id'
+      $msgAux .= "- Nao com 'iassign_statement.id'<br/>\n";
+      $must_update_files_itemid = 1; // {files}.itemid must receive {iassign_statement}.id
+      $files = $fs->get_area_files($context_id, $component, $filearea, $iassign_statement->file); // try with 'iassign_statement.file'
+      if (!$files) { // Could not find with 'iassign_statement.file'
+        $msgAux .= "- Nao com 'iassign_statement.file'<br/>\n";
+        $files = $fs->get_area_files($context_id, $component, $filearea, $iassign_statement->filesid); // try with 'iassign_statement.filesid'
+        if (!$files) { // Could not find with 'iassign_statement.file'
+          print "ERROR {files} not found: " . $msgAux; //D2022
+          return NULL;
+          }
+        else { $must_update_files_itemid = $iassign_statement->filesid; echo "OK 3, nao com 'id', nem com 'file', mas pegou com 'iassign_statement.filesid'=" . $iassign_statement->filesid . "<br/>\n"; }
+        }
+      else { $must_update_files_itemid = $iassign_statement->file; echo "OK 2, nao com 'id', pegou com 'iassign_statement.file'=" . $iassign_statement->file . "<br/>\n"; }
+      }
+    else echo "OK 1, pegou com 'iassign_statement.id'=" . $iassign_statement->id . "<br/>\n";//D2022
+    if ($must_update_files_itemid!=0) {
+      $res_update = iassign::update_iassign_statement_files($iassign_statement->id, $context_id, $component, $filearea, $must_update_files_itemid);
+      }
+    foreach ($files as $file) { if ($file->get_filename() != '.') break; }
+    //$files_itemid = $file->get_itemid(); // /var/www/html/saw2021_1/lib/filestorage/stored_file.php: devolve 'files.itemid'
+    //$files_id = $file->get_id(); // file_record
+    echo "files[.]: id=" . $files_id . ", itemid=" . $files_itemid . "<br/>\n"; //D2022
+    return $file;
+    } // function get_update_files($context_id, $component, $filearea, $iassign_statement)
+//2022: Recuperacao {files} {iassign_statement}
+//2022: ---------------------------------------------------------------------------------------------------------------------------------
 
 
   /// This method prints the student submission to a specific exercise
@@ -378,7 +547,6 @@ class iassign {
     // ./lib/filestorage/file_storage.php: public function get_area_files($contextid, $component, $filearea, $itemid = false,...)
     $files = $fs->get_area_files(context_module::instance($this->cm->id)->id, 'mod_iassign', 'exercise', $iassign_statement->id); // use itemid=$iassign_statement->id
     if (!$files) { // try with 'iassign_statement->filesid'
-      //D echo "locallib.php: get_teacher_exercise(): com iassign_statement->id=" . $iassign_statement->id . " resulta vazio! Tente com iassign_statement->filesid=" . $iassign_statement->filesid . "<br/>\n";
       $files = $fs->get_area_files(context_module::instance($this->cm->id)->id, 'mod_iassign', 'exercise', $iassign_statement->filesid);
       }
 
@@ -431,7 +599,7 @@ class iassign {
     $context = context_course::instance($this->course->id);
     $params_temp = array('contextid' => $context->id, 'roleid' => $role->id);
     $students_list = $DB->get_records_sql(
-        "SELECT s.userid, a.firstname, a.lastname FROM {role_assignments} s, {user} a " .  " WHERE s.contextid = :contextid AND s.userid = a.id AND s.roleid = :roleid " . " ORDER BY a.firstname ASC,a.lastname ASC", $params_temp);
+      "SELECT s.userid, a.firstname, a.lastname FROM {role_assignments} s, {user} a WHERE s.contextid = :contextid AND s.userid = a.id AND s.roleid = :roleid ORDER BY a.firstname ASC,a.lastname ASC", $params_temp);
 
     $json_obj = new stdclass();
     $json_obj->submissions = [];
@@ -469,7 +637,7 @@ class iassign {
         }
       }
 
-    //2021 $diretorio = $CFG->dataroot . DIRECTORY_SEPARATOR . 'temp' . DIRECTORY_SEPARATOR . 'files' . DIRECTORY_SEPARATOR;
+    //2021 $directory = $CFG->dataroot . DIRECTORY_SEPARATOR . 'temp' . DIRECTORY_SEPARATOR . 'files' . DIRECTORY_SEPARATOR;
     //TODO: tem que criar moodledata/temp/iassign_files
     // Create $CFG->dataroot/temp/iassign_files
 
@@ -482,22 +650,21 @@ class iassign {
       mkdir($iassignfilespath, 0777, true);
       }
 
-    $diretorio = $CFG->dataroot . DIRECTORY_SEPARATOR . 'temp' 
-     . DIRECTORY_SEPARATOR . 'iassign_files' . DIRECTORY_SEPARATOR;
+    $directory = $CFG->dataroot . DIRECTORY_SEPARATOR . 'temp' . DIRECTORY_SEPARATOR . 'iassign_files' . DIRECTORY_SEPARATOR;
     
-    if (!file_exists($diretorio)) {
-      echo 'Não foi possível criar o diretório para preparar o arquivo com as submissões. Possivelmente o caminho está bloqueado para escrita.';
+    if (!file_exists($directory)) {
+      // print 'Não foi possível criar o diretório para preparar o arquivo com as submissões. Possivelmente o caminho está bloqueado para escrita.';
+      print 'It was not possible to create the directory to receive the students submission files. Possibly the path has no write permission.';
       exit;
-    }
+      }
 
-    $zip_filename = $diretorio . 'package_iassign_'.time().'.zip';
-
+    $zip_filename = $directory . 'package_iassign_' . time() . '.zip';
     $zip = new zip_archive(); // create ZIP
     if (!$zip->open($zip_filename)) {
-      echo 'Não foi possível criar o arquivo zip com as submissões dos alunos, pois o diretório no servidor está bloqueado para escrita: ' . $diretorio;
+      // print 'Não foi possível criar o arquivo zip com as submissões dos alunos, pois o diretório no servidor está bloqueado para escrita: ' . $directory;
+      print 'It was not possible to create the ZIP file with the students submission files. Possibly the server directory has no write permission: ' . $directory;
       exit;
-    }
-    ;
+      }
 
     foreach ($exercises_list as $exercise) {
       $dir_ex = iassign_utils::format_filename($exercise->name);
@@ -520,7 +687,7 @@ class iassign {
         $zip->add_directory($individual_dir);
 
         $i = 1;
-        foreach($list as $item) {
+        foreach ($list as $item) {
           if ($item->userid == $student->id  && $item->iassign_statementid == $exercise->id) {
             $date = new DateTime();
             $date->setTimestamp($item->timecreated);
@@ -545,7 +712,7 @@ class iassign {
         }
       }
     $csv_str = "";
-    foreach($json_obj->submissions as $sub) {
+    foreach ($json_obj->submissions as $sub) {
       $csv_str .= $this->csvstr($sub) . "\n";
       }
     $zip->add_file_from_string('index.csv', $csv_str);
@@ -555,7 +722,7 @@ class iassign {
     }
 
 
-  function csvstr(array $fields) : string {
+  function csvstr (array $fields) : string {
     $f = fopen('php://memory', 'r+');
     if (fputcsv($f, $fields) === false) {
       return false;
@@ -698,14 +865,15 @@ class iassign {
     } // function open_individual_submission()
 
 
-  //2021/12 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx - inicio 1
+  //2021/12 ---------------------------------------------- start 1 (to import activities)
+  // To import activities
   function import_activity_confirm () {
     global $USER, $DB;
 
-    if (!has_capability('mod/iassign:runautoevaluate', $this->context, $USER->id))
+    if (!has_capability('mod/iassign:runautoevaluate', $this->context, $USER->id)) // security
       exit;
-
-    if (!isset($_REQUEST['statements'])) exit;
+    if (!isset($_REQUEST['statements'])) // security
+      exit;
 
     $iassign_destiny = $this->iassign->id;
     $activities_list = $_REQUEST['statements'];
@@ -719,9 +887,8 @@ class iassign {
       $filesid_from = $activity_source->filesid;
 
       $activity_source->iassignid = $iassign_destiny;
-
-      $author = $DB->get_record("user", array('id' => $USER->id));
-      $activity_source->author_modified_name = $author->firstname . '&nbsp;' . $author->lastname;
+      $author = $USER; //x $DB->get_record("user", array("id" => $USER->id)); --- useless since we already have {user} info.!!!
+      $activity_source->author_modified_name = $author->firstname . ' ' . $author->lastname . ' (' . $author->id . ')';
       $activity_source->author_modified = $activity_source->author_modified_name;
       
       if ($id_ = $DB->insert_record("iassign_statement", $activity_source)) {
@@ -729,12 +896,13 @@ class iassign {
         // Duplicate activity file
         $files_ids = $DB->get_records_sql('SELECT id FROM {files} WHERE component="mod_iassign" AND itemid=' . $filesid_from);
 
-        print("Files to be copied: "); //TODO: universalizar 'Arquivos a serem copiados: '
-        print_r($files_ids);
+        print("Files to be copied (ID): "); //TODO: universalizar 'Arquivos a serem copiados: '
+        print_r($files_ids); //
         
         foreach ($files_ids as $fileid) {
           $source_file = $fs->get_file_by_id($fileid->id);
 
+          // ./lib/filestorage/file_storage.php : "public function create_file_from_storedfile($filerecord, $fileorid)" 1051/2412 on Moodle 2018120302.08
           $newfile = $fs->create_file_from_storedfile(array('contextid' =>  $this->context->id, 'component' => 'mod_iassign', 'filearea' => 'exercise', 'itemid' => $id_), $source_file);
 
           $updateentry = new stdClass();
@@ -753,7 +921,8 @@ class iassign {
 
     redirect($this->return, get_string($str_index, 'iassign'), null, \core\output\notification::NOTIFY_SUCCESS);
     exit;
-    }
+    } // function import_activity_confirm()
+
 
   function import_activity () {
     global $COURSE, $CFG, $USER, $DB, $OUTPUT, $PAGE;
@@ -777,7 +946,6 @@ class iassign {
     $destiny_url = new moodle_url('/mod/iassign/view.php', array('id' => $this->cm->id, 'action' => 'import_activity_confirm'));
 
     print $OUTPUT->header();
-
     $this->print_main_menu();
 
     print '<h2 class="m-b-2 mt-4">' . get_string('import_activity', 'iassign') . '</h2>' . "\n";
@@ -847,7 +1015,7 @@ class iassign {
       }
     return $return;
     }
-  //2021/12 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx - final 1
+  //2021/12 ---------------------------------------------- end 1 (to import activities)
 
 
   /// Manage all submissions in exercises to table iassign_allsubmissions
@@ -890,7 +1058,6 @@ class iassign {
           var sub_item;
           var sub_el;
           var sub_exercise;
-
           function delete_submission (type, item, el, exercise = 0) {
             sub_type = type;
             sub_item = item;
@@ -900,33 +1067,33 @@ class iassign {
             $("#modalConfirm").modal();
             }
           function confirm_delete () {
-            var url = "'.$enderecoPOST.'&action=delete_submissions";
+            var url = "' . $enderecoPOST . '&action=delete_submissions";
             var xhttp = new XMLHttpRequest();
             xhttp.open("GET", url + "&type=" + sub_type + "&item=" + sub_item + "&exercise=" + sub_exercise, true);
             xhttp.send();
-
             $("#modalConfirm").modal("hide");
             if ($(sub_el).attr("href"))
               $($(sub_el).attr("href")).remove();
             if (sub_el) sub_el.remove();
             }
-          function download_submission(type, item, exercise = 0, iassign = 0) {
-            var url = "'.$enderecoPOST.'&action=download_submissions";
+          function download_submission (type, item, exercise = 0, iassign = 0) {
+            var url = "' . $enderecoPOST . '&action=download_submissions";
             url += "&type=" + type + "&item=" + item + "&exercise=" + exercise + "&iassign=" + iassign;
+            console.log("download_submission(.): url=" + url);
             document.location = url;
             }
-          function open_submission(item) {
-            var url = "'.$enderecoPOST.'&action=open_individual_submission&item=" + item;
+          function open_submission (item) {
+            var url = "' . $enderecoPOST . '&action=open_individual_submission&item=" + item;
             var poupup = window.open(url, "popup", "width=900,height=900");
             }
-        </script>' . chr(13); // '
+        </script>' . chr(13); // ' end of JavaScript code
 
     // Get list of exercises in the instance:
     $iassignid = optional_param('iassignid', NULL, PARAM_TEXT);
     $exercises_list = $DB->get_records("iassign_statement", array("iassignid" => $iassignid));
 
     print '<h2 class="m-b-2 mt-5">' . get_string('all_submissions_manager', 'iassign') . '';
-    print '<i onclick="download_submission(\'block\', 0, 0, '.$iassignid.')" class="fa fa-download" style="float: right; color: #1fa67a; font-size: 1.5rem; cursor: pointer; margin-left: 1rem; margin-top: .2rem;" aria-hidden="true"></i> </h2>';
+    print '<i onclick="download_submission(\'block\', 0, 0, ' . $iassignid . ')" class="fa fa-download" style="float: right; color: #1fa67a; font-size: 1.5rem; cursor: pointer; margin-left: 1rem; margin-top: .2rem;" aria-hidden="true"></i> </h2>' . "\n";
 
     // Get list of enrolled students:
     $params_temp = array('shortname' => 'student');
@@ -941,22 +1108,15 @@ class iassign {
       $submissions_list = $DB->get_records("iassign_allsubmissions", array("iassign_statementid" => $exercise->id));
       $iassign_ilm = $DB->get_record("iassign_ilm", array("id" => $exercise->iassign_ilmid));
 
-      print '
-        <a href="#item-'.$exercise->id.'" class="list-group-item list-group-item-action h4" style="margin-top: 1rem;" data-toggle="collapse" onclick=\'$(".fa-caret-right, .fa-caret-down", this).toggleClass("fa-caret-right").toggleClass("fa-caret-down");\' > <i class="fa fa-caret-right"></i> ' 
-          . $exercise->name 
-          . ' - ' . $iassign_ilm->name
-          . '<i class="fa fa-times" onclick="event.stopPropagation(); delete_submission(\'exercise\', '
-          . $exercise->id .', this)" style="color:#C62828; cursor: pointer; font-size: 1.5rem; float: right; margin-left: .5rem;" aria-hidden="true"></i>'
+      print "<a href='#item-" . $exercise->id . "' class='list-group-item list-group-item-action h4' style='margin-top: 1rem;' data-toggle='collapse' onclick=\'$('.fa-caret-right, .fa-caret-down', this).toggleClass('fa-caret-right').toggleClass('fa-caret-down');\' >\n" 
+        . " <i class='fa fa-caret-right'></i>\n" . $exercise->name . ' - ' . $iassign_ilm->name
+        . "<i class='fa fa-times' onclick='event.stopPropagation(); delete_submission(\'exercise\', " . $exercise->id . ", this)' "
+        . " style='color:#C62828; cursor: pointer; font-size: 1.5rem; float: right; margin-left: .5rem;' aria-hidden='true'></i>\n"
+        . "<i onclick='event.stopPropagation(); download_submission(\'exercise\', " . $exercise->id . ")' class='fa fa-download' style='float: right; color: #1fa67a; font-size: 1.2rem; cursor: pointer; margin-left: 1rem; margin-top: .2rem;' aria-hidden='true'></i> \n"
+        . "<span class='badge badge-primary badge-pill' style='float: right;'>" . count($submissions_list) . "</span></a>\n";
+      print "<div class='collapse' style='padding: 0 1.5rem;' id='item-" . $exercise->id . "'>\n";
 
-          . '<i onclick="event.stopPropagation(); download_submission(\'exercise\', '
-          . $exercise->id .')" class="fa fa-download" style="float: right; color: #1fa67a; font-size: 1.2rem; cursor: pointer; margin-left: 1rem; margin-top: .2rem;" aria-hidden="true"></i> '
-
-          . '<span class="badge badge-primary badge-pill" style="float: right;">' . count($submissions_list) . '</span>'
-          . '</a>';
-
-      print '<div class="collapse" style="padding: 0 1.5rem;" id="item-'.$exercise->id.'">';
-
-      foreach ($students_list as $student) {
+      foreach ($students_list as $student) { // total of student submission to this block of activities
         $total = 0;
         $student_submissions = [];
         foreach ($submissions_list as $submission) {
@@ -966,22 +1126,22 @@ class iassign {
             }
           }
 
-        print '<a href="#item-'.$exercise->id.'-'.$student->userid.'" class="list-group-item list-group-item-action" data-toggle="collapse" onclick=\'$(".fa-caret-right, .fa-caret-down", this).toggleClass("fa-caret-right").toggleClass("fa-caret-down");\'>
-              <i class="fa fa-caret-right"></i> ' . $student->firstname . ' ' . $student->lastname 
-              . '<i class="fa fa-times" onclick="event.stopPropagation(); delete_submission(\'student\', '
-              . $student->userid .', this, '.$exercise->id.')" style="color:#C62828; cursor: pointer; font-size: 1.5rem; float: right; margin-left: .5rem;" aria-hidden="true"></i>'
-              . '<i onclick="event.stopPropagation(); download_submission(\'student\', '.$student->userid.', '.$exercise->id.')" class="fa fa-download" style="float: right; color: #1fa67a; font-size: 1.3rem; cursor: pointer; margin-left: 1rem; margin-top: .1rem;" aria-hidden="true"></i> '
-              . '<span class="badge badge-primary badge-pill" style="float: right;">' . $total . '</span>'
-              . ' </a>';
-        print '<div class="collapse" style="padding-left: 5rem;padding-right: 5rem;" id="item-'.$exercise->id.'-'.$student->userid.'">';
-        print '<table class="table table-striped table-hover"><thead>
-                <tr>
-                  <th scope="col">#</th>
-                  <th scope="col">'.get_string('all_submissions_manager_date', 'iassign').'</th>
-                  <th scope="col">'.get_string('grade_student', 'iassign').'</th>
-                  <th scope="col">'.get_string('config_param_actions', 'iassign').'</th>
-                </tr>
-              </thead><tbody>'; // "
+        print "<a href='#item-" . $exercise->id . "-" . $student->userid . "' class='list-group-item list-group-item-action' data-toggle='collapse' onclick=\'$('.fa-caret-right, .fa-caret-down', this).toggleClass('fa-caret-right').toggleClass('fa-caret-down');\'>\n"
+          . " <i class='fa fa-caret-right'></i> " . $student->firstname . " " . $student->lastname
+          . "<i class='fa fa-times' onclick='event.stopPropagation(); delete_submission(\'student\', " . $student->userid . ", this, " . $exercise->id . ")' "
+          . " style='color:#C62828; cursor: pointer; font-size: 1.5rem; float: right; margin-left: .5rem;' aria-hidden='true'></i>\n"
+          . "<i onclick='event.stopPropagation(); download_submission(\'student\', " . $student->userid . ", " . $exercise->id . ")' class='fa fa-download' " 
+          . " style='float: right; color: #1fa67a; font-size: 1.3rem; cursor: pointer; margin-left: 1rem; margin-top: .1rem;' aria-hidden='true'></i> "
+          . "<span class='badge badge-primary badge-pill' style='float: right;'>" . $total . "</span></a>\n";
+        print "<div class='collapse' style='padding-left: 5rem;padding-right: 5rem;' id='item-" . $exercise->id . "-" . $student->userid . "'>\n";
+        print "<table class='table table-striped table-hover'><thead>
+  <tr>
+    <th scope='col'>#</th>
+    <th scope='col'>" . get_string('all_submissions_manager_date', 'iassign') . "</th>
+    <th scope='col'>" . get_string('grade_student', 'iassign') . "</th>
+    <th scope='col'>" . get_string('config_param_actions', 'iassign') . "</th>
+  </tr>
+ </thead><tbody>\n";
 
         $i = 1;
         foreach ($student_submissions as $individual) {
@@ -991,21 +1151,20 @@ class iassign {
           print '<td>' . ($i++) . '</td>';
           print '<td>' . date_format($date, 'd/m/Y H:i:s') . '</td>';
           print '<td>' . $individual->grade . '</td>';
-          print '<td>
-            <i onclick="open_submission('.$individual->id.')" class="fa fa-external-link" style="color:#1177d1; cursor: pointer; font-size: 1.2rem; margin-right: .5rem;" aria-hidden="true"></i>
-
-            <i onclick="download_submission(\'individual\', '.$individual->id.')" class="fa fa-download" style="color: #1fa67a; font-size: 1.2rem; cursor: pointer; margin-right: .5rem;" aria-hidden="true"></i> 
-
-            <i class="fa fa-times" onclick="delete_submission(\'individual\', '.$individual->id.', this)" style="color:#C62828; cursor: pointer; font-size: 1.5rem; " aria-hidden="true"></i></td>';
+          print "<td> <i onclick='open_submission(" . $individual->id . ")' class='fa fa-external-link' style='color:#1177d1; cursor: pointer; font-size: 1.2rem; margin-right: .5rem;' aria-hidden='true'></i>\n";
+          print " <i onclick='download_submission(\"individual\", " . $individual->id . ", " . $exercise->id . ", 0)' \n";
+          print "    class='fa fa-download' style='color: #1fa67a; font-size: 1.2rem; cursor: pointer; margin-right: .5rem;' aria-hidden='true'></i> \n";
+          print " <i class='fa fa-times' onclick='delete_submission(\"individual\", " . $individual->id . ", this, " . $exercise->id . ")' \n";
+          print "    style='color:#C62828; cursor: pointer; font-size: 1.5rem;' aria-hidden='true'></i></td>\n";
           print " </tr>\n";
           }
-        print '</tbody></table>';
+        print "</tbody></table>\n";
         //print '<a href="#" class="list-group-item list-group-item-action">Item 1.1.1</a>';
-        print '</div>';
+        print "</div>\n";
         }
-      print '</div>';
+      print "</div>\n";
       }
-    print '</div>';
+    print "</div>\n";
 
     print $OUTPUT->footer();
     } // function all_submissions()
@@ -1486,12 +1645,12 @@ class iassign {
   function move_activity () {
     global $USER, $CFG, $DB, $COURSE;
 
-    $iassign_id = optional_param('iassign_current', NULL, PARAM_TEXT);
-    $iassign_destiny = optional_param('iassign_destiny', NULL, PARAM_TEXT);
+    $iassign_statement_id = optional_param('iassign_current', NULL, PARAM_TEXT);
+    $iassignid_destiny = optional_param('iassign_destiny', NULL, PARAM_TEXT);
 
     $update_entry_new_iassign = new stdClass();
-    $update_entry_new_iassign->id = $iassign_id;
-    $update_entry_new_iassign->iassignid = $iassign_destiny;
+    $update_entry_new_iassign->id = $iassign_statement_id;
+    $update_entry_new_iassign->iassignid = $iassignid_destiny;
 
     // Update the iassign_statement
     $DB->update_record("iassign_statement", $update_entry_new_iassign);
@@ -1500,18 +1659,18 @@ class iassign {
     $c_i = context_module::instance($this->cm->id);
     $ret = get_coursemodule_from_id("iassign", $c_i->instanceid);
 
-    $course_module_info = $DB->get_record("course_modules", array("course" => $COURSE->id, "module" => $ret->module, "instance" => $iassign_destiny));
+    $course_module_info = $DB->get_record("course_modules", array("course" => $COURSE->id, "module" => $ret->module, "instance" => $iassignid_destiny));
 
     $path_module = context_course::instance($COURSE->id);
 
     $context_file = $DB->get_record_sql('SELECT * FROM {context} WHERE instanceid="' . $course_module_info->id . '" AND path like "'.$path_module->path.'%"');
 
-    $course_module = get_coursemodule_from_instance('iassign', $iassign_destiny); //2021/12
+    $course_module = get_coursemodule_from_instance('iassign', $iassignid_destiny); //2021/12
 
     if ($context_file) {
       $id_context = $context_file->id;
 
-      $iassign_statement = $DB->get_record("iassign_statement", array("id" => $iassign_id));
+      $iassign_statement = $DB->get_record("iassign_statement", array("id" => $iassign_statement_id));
       $fs = get_file_storage(); // Get reference to all files in Moodle data
 
       $context = context_module::instance($USER->cm); //2021/12
@@ -1523,15 +1682,18 @@ class iassign {
       foreach ($files as $value) {
         if ($value->get_filename() != ".") {
           //2021/12 $last_id = $DB->get_record_sql('SELECT itemid FROM {files} WHERE component="mod_iassign" ORDER BY itemid DESC LIMIT 1')->itemid;
-          //2021/12 $newfile = $fs->create_file_from_storedfile(array('contextid' => $id_context, 'component' => 'mod_iassign', 'filearea' => 'exercise', 'itemid' => $iassign_id), $value);
+          //2021/12 $newfile = $fs->create_file_from_storedfile(array('contextid' => $id_context, 'component' => 'mod_iassign', 'filearea' => 'exercise', 'itemid' => $iassign_statement_id), $value);
           $fs->delete_area_files(context_module::instance($this->cm->id)->id, 'mod_iassign', 'exercise', $value->get_itemid());
 
           $destiny_context = context_module::instance($course_module->id);
-          $newfile = $fs->create_file_from_string(array('contextid' => $destiny_context->id, 'component' => 'mod_iassign', 'filearea' => 'exercise', 'itemid' => $iassign_id, 'filepath' => '/', 'filename' => $value->get_filename()), $value->get_content());
+          // ./lib/filestorage/file_storage.php : "public function create_file_from_string($filerecord, $content)" 1347/2412 on Moodle 2018120302.08
+          $newfile = $fs->create_file_from_string(array('contextid' => $destiny_context->id, 'component' => 'mod_iassign', 'filearea' => 'exercise', 'itemid' => $iassign_statement_id, 'filepath' => '/', 'filename' => $value->get_filename()), $value->get_content());
 
           $updateentry = new stdClass();
-          $updateentry->id = $iassign_id;
-          $updateentry->filesid = $iassign_id; //2021/12 $newfile->get_itemid();  //TODO: esta' correto? $newfile definido 3 linhas acima NAO mais usado?
+          $updateentry->id = $iassign_statement_id;
+          // Correct association: {files}.itemid = {iassign_statement}.id and {iassign_statement}.filesid={files}.id
+          $updateentry->filesid = $newfile->get_id(); // 2022/10/10: was "$updateentry->filesid = $iassign_statement_id;"
+          $updateentry->file = $updateentry->filesid; // keep the old field
 
           $DB->update_record("iassign_statement", $updateentry);
           //2021/12 $fs->delete_area_files(context_module::instance($this->cm->id)->id, 'mod_iassign', 'exercise', $value->get_itemid());
@@ -1547,84 +1709,108 @@ class iassign {
     } // function move_activity()
 
 
-// AQUI
-
   /// This method duplicates an iAssign activity
+  //  To duplicate one {iassign_statement}: "click" over the activity "duplicate" button
+  //  with 'http...mod/iassign/view.php?action=duplicate_activity&id=ID1&iassign_current=ID2&iassign_up=IDu&iassign_down=IDd'
+  //  @param GET ID1 = {course_modules}.id
+  //  @param GET ID2 = {iassign_statement}.id
+  //  @param GET IDu = {iassign_statement}.id of the activity above of ID2
+  //  @param GET IDd = {iassign_statement}.id of the activity bellow of ID2
+  //  @calledby locallib.php : function action(): "$restricted = array(... 'duplicate_activity' => '$this->duplicate_activity();'," ...
+  //  @calledby locallib.php : function action(): 'import_activity_confirm' => '$this->import_activity_confirm();'
+  //  @calledby locallib.php : function import_activity_confirm(): ''
   function duplicate_activity () {
     global $USER, $CFG, $COURSE, $DB, $OUTPUT;
 
     // Not used: $id = $this->cm->id; // Get {iassign}.id from {course_module}: {iassign_statement}.iassignid = {course_module}.id = $id
     $iassignid = optional_param('iassign_current', NULL, PARAM_TEXT);
+    $iassign_up = optional_param('iassign_up', NULL, PARAM_TEXT);
+    $iassign_down = optional_param('iassign_down', NULL, PARAM_TEXT);
 
     $context = context_module::instance($this->cm->id);
 
     // Not used: $contextuser = context_user::instance($USER->id);
-echo "locallib.php: duplicate_activity()<br/>"; //R
-echo "cm.id=" . $id . ", iassignid=" . $iassignid . ", context.id=" . $contextuser->id . "<br/>"; //R  ", context.instanceid=" . $contextuser->instanceid
 
     // Get the the iAssign acitivity to be duplicated
-    $iassign_statement = $DB->get_record("iassign_statement", array("id" => $iassignid));
-echo "{iassign_statement}: #iassign_statement=" . count($iassign_statement) . "<br/>"; //R
+    $original_iassign_statement = $DB->get_record("iassign_statement", array("id" => $iassignid));
 
-    // Remove the current id of activity
-    $original_iassign_statement_id = $iassign_statement->id;
-    $iassign_statement->id=0; // will receive the new {iassign_statement}.id - below "$updateentry->id = $id"
-
-    // Include prefix (Copy of ...)
-    $iassign_statement->name = get_string('duplicate_iassign_prefix', 'iassign') . ' ' . $iassign_statement->name; // new name to {iassign_statement}.name
+    // Make a copy of $original_iassign_statement (after we will change fields 'id, name, author_modified, author_modified_name, timemodified, file, filesid')
+    $original_iassign_statement_id = $original_iassign_statement->id;
+    $new_iassign_statement = new stdClass(); // build record to the new {iassign_statement}
+    foreach ($original_iassign_statement as $field_name => $value) {
+      // id name iassignid type_iassign proposition author_name author_modified_name iassign_ilmid file grade timemodified timecreated timeavailable timedue preventlate test special_param1 position visible max_experiment dependency automatic_evaluate show_answer filesid store_all_submissions
+      $new_iassign_statement->$field_name = $value; // copy the original value
+      }// $new_iassign_statement->id = 0; // will receive the new {iassign_statement}.id - below "$updateentry->id = $id"
 
     // Get the information about current author, and add this information in author_modified field
-    $author = $DB->get_record("user", array('id' => $USER->id)); // id; auth; ... username; password; idnumber; firstname; lastname; email; ... description ...
-    $iassign_statement->author_modified_name = $author->firstname . ' ' . $author->lastname;
-    $iassign_statement->author_modified = $iassign_statement->author_modified_name;
-echo "iassign_statement.id=" . $iassign_statement->id . ",iassign_statement.name =" . $iassign_statement->name . ", id_source_copy=" . $original_iassign_statement_id .
-", author.id=" . $author->id . ", author.firstname=" . $author->firstname . "<br/>";
+    $author = $USER; //x $DB->get_record("user", array("id" => $USER->id)); --- useless since we already have {user}=id; auth; ... username; password; idnumber; firstname; lastname; email; ... description ...
+
+    // Change the field 'name' using the prefix "Copy of ", 'author_modified_name' and 'author_modified' to the current $USER
+    $new_iassign_statement->name = get_string('duplicate_iassign_prefix', 'iassign') . ' ' . $original_iassign_statement->name; // new name to {iassign_statement}.name
+    $new_iassign_statement->author_modified_name = $author->firstname . ' ' . $author->lastname . ' (' . $author->id . ')'; // use the current user as author
+    $new_iassign_statement->author_modified = $new_iassign_statement->author_modified_name ; // original_iassign_statement->author_modified_name;
+    $new_iassign_statement->timemodified = time(); // current time
 
     // Store the activity in the table
-//R    if ($new_iassign_statement_id = $DB->insert_record("iassign_statement", $iassign_statement)) {
-if (1==1) { //R REMOVER!!!!
+    if ($new_iassign_statement_id = $DB->insert_record("iassign_statement", $new_iassign_statement)) {
+      $new_iassign_statement->id = $new_iassign_statement_id; // IMPORTANT: update the {iassign_statement}.id to the correct new value!
 
-      // Duplicate activity file
-      $fs = get_file_storage(); // Get reference to all files in Moodle data
-      //2021/12 $files = $fs->get_area_files($context->id, 'mod_iassign', 'exercise', $iassign_statement->filesid);
-      $files = $fs->get_area_files($context->id, 'mod_iassign', 'exercise', $original_iassign_statement_id);
-echo "{files}: #files=" . count($files) . "<br/>"; //R
-// {files}.get_id()
-
-      foreach ($files as $value) {
-        if ($value->get_filename() != ".") {
-	  // Must have: {files}.itemid = {iassign_statement}.id ; {iassign_statement}.filesid = {files}.id
-
-	  // Get the last entry in {files} $last_id and use as new {files}.itemid = $last_id+1
-          //2021/12 $last_id = $DB->get_record_sql('SELECT itemid FROM {files} WHERE component="mod_iassign" ORDER BY itemid DESC LIMIT 1')->itemid;
-echo "{files}: id=" . $value->id . "=" . $value->get_id() . ", filename=" . $value->filename . ", itemid=" . $value->itemid . ", contextid=" . $value->contextid . ", component=" . $value->component
-. ", filearea=" . $value->filearea . ", userid=" . $value->userid . "<br/>"; //R
-//print_r($value); echo "<br/>";
-//R echo "last_id = {files}.itemid = " . $last_id . "<br/>";
-
-          //2021/12 $newfile = $fs->create_file_from_storedfile(array('contextid' => $context->id, 'component' => 'mod_iassign', 'filearea' => 'exercise', 'itemid' => ($last_id + 1)), $value);
-/* //R
-          // ./lib/filestorage/file_storage.php: '$newfile' is protected
-          $newfile = $fs->create_file_from_storedfile(array('contextid' => $context->id, 'component' => 'mod_iassign', 'filearea' => 'exercise', 'itemid' => $new_iassign_statement_id), $value);
-
-          // Now update {iassign_statement}.filesid with '$newfile->id': {iassign_statement}.filesid = {files}.id
-          $updateentry = new stdClass();
-          $updateentry->id = $new_iassign_statement_id; // points {iassign_statement}.id to the new entry of {iassign_statement}
-
-          //2021/12 $updateentry->filesid = $newfile->get_itemid();
-          $updateentry->filesid = $newfile->get_id(); // points {iassign_statement}.filesid to the new {files}: {iassign_statement}.filesid = {files}.id
-
-          // Update the duplicated iLM iAssign with new file id
-          $DB->update_record("iassign_statement", $updateentry);
-*/
-          }
+      // ./lib/filestorage/file_storage.php: public function get_area_files($contextid, $component, $filearea, $itemid = false,...)
+      $fs = get_file_storage(); // Get reference to all files in Moodle data (with entry in {files})
+      
+      // Try to {files} through get_from_files($ia_id, $ia_file, $ia_filesid, $fs, $contextid, $component, $filearea).
+      // Let A={files}.itemid and B={iassign_statement}, they try in this order: A=B.id ; A=B.file ; A=B.filesid
+      require_once('files_functions.php'); // Get auxiliary functions to manage {iassign_statement}/{files}
+      $answer_array = get_from_files($original_iassign_statement_id, $original_iassign_statement->file, $original_iassign_statement->filesid, $fs, $context->id, 'mod_iassign', 'exercise');
+      if ($answer_array==NULL) {
+        //x print_error('invalidid', 'iassign'); // $string['invalidid'] = 'Invalid ID';
+        // print($OUTPUT->notification(get_string('error_view_ilm', 'iassign'), 'notifyproblem')); --- other option, to present msg a frame (on the same page)
+        print_error('error_view_ilm', 'iassign'); // Error: exercise file not found. Inform the teacher of the course.  
+        exit;
         }
-      }
+      $f1_obj = $answer_array[0]; // regular 'filename'
+      $f2_obj = $answer_array[1]; // directory (filename == '.') - do not used it
+      if ($f1_obj!=null) { // duplicate this entry from {files} creating a new file in Moodle Data
+        // @seeurl https://docs.moodle.org/dev/File_API : difference between $fs->create_file_from_string($fileinfo, 'hello world');
+        // ./lib/filestorage/file_storage.php : "public function create_file_from_string($filerecord, $content)" 1347/2412 on Moodle 2018120302.08
+        // ./lib/filestorage/file_storage.php : "public function create_file_from_storedfile($filerecord, $fileorid)" 1051/2412 on Moodle 2018120302.08
+
+        // Version 1: use one preexisting file - this version is better since we are duplicating a previous files
+        // ./lib/filestorage/file_storage.php : "public function create_file_from_storedfile($filerecord, $fileorid)" 1051/2412 on Moodle 2018120302.08
+        // ./lib/filestorage/file_storage.php: '$new_files' is protected
+        $array_config = array('contextid' => $context->id, 'component' => 'mod_iassign', 'filearea' => 'exercise', 'itemid' => $new_iassign_statement_id); // Version 1
+        $new_files = $fs->create_file_from_storedfile($array_config, $f1_obj); // create entry in {files} and a new file in Moodle Data // Version 1
+        //2 Version 2: create NEW file by contents, add the prefix 'new_' followed to the original name
+        //2 $array_param = array('contextid' => $context->id, 'component' => 'mod_iassign', 'filearea' => 'exercise', 'itemid' => $new_iassign_statement_id,
+        //2    'userid' => $USER->id, 'author' => $new_iassign_statement->author_modified_name, 'license' => 'allrightsreserved',
+        //2    'filepath' => '/', 'filename' => 'new_' . $f1_obj->get_filename());
+        //2 // The './lib/file_storage.php!get_pathname_hash(.)' computed path name with: sha1("/".$contextid."/".$component."/".$filearea."/".$itemid.$filepath.$filename);
+        //2 $new_files = $fs->create_file_from_string($array_param, $f1_obj->get_content());
+        //D echo " * ./lib/file_storage.php!get_pathname_hash(.) = " . file_storage::get_pathname_hash($context->id,'mod_iassign','exercise',$new_iassign_statement_id,'/','new_' . $f1_obj->get_filename()) . "<br/>";
+        //$f1_obj->author = $USER->id; $f1_obj->license = 'allrightsreserved';
+
+        // Now update {iassign_statement}.filesid with '$new_files->id': {iassign_statement}.filesid = {files}.id
+        //2021/12 $updateentry->filesid = $new_files->get_itemid();
+        $new_iassign_statement->filesid = $new_files->get_id(); // points {iassign_statement}.filesid to the new {files}: {iassign_statement}.filesid = {files}.id
+        $new_iassign_statement->file = $new_iassign_statement->filesid; // old field
+
+        // Update the duplicated {iassign_statement} with references to the new {files} (and its associated file in Moodle Data)
+        if (!$DB->update_record("iassign_statement", $new_iassign_statement)) {
+          // print_error('error_update_move_iassign', 'iassign');
+          // print($OUTPUT->notification(get_string('error_add_ilm_zip', 'iassign'), 'notifyproblem'));
+          print_error('error_file_dupl_1', 'iassign'); // Error: it was not possible to duplicate this file, perhaps it already exists!
+          }
+        } // if ($f1_obj!=null) - f1_obj in {files}
+      else { //DEBUG 
+        print_error('error_file_not_exists', 'iassign'); // '<font color="red">Error: file not existing!!</font>'
+        }
+
+      } //  if ($new_iassign_statement_id = $DB->insert_record("iassign_statement", $new_iassign_statement))
 
     // log event --------------------------------------------------------------------------------------
-//R    iassign_log::add_log('duplicate_iassign_exercise', 'name: ' . $author->firstname, $new_iassign_statement_id, $this->cm->id);
+    iassign_log::add_log('duplicate_iassign_exercise', 'name: ' . $author->firstname, $new_iassign_statement_id, $this->cm->id);
 
-//R    $this->return_home_course('duplicated_activity');
+    $this->return_home_course('duplicated_activity');
     exit;
     } // function duplicate_activity()
 
@@ -1644,6 +1830,21 @@ echo "{files}: id=" . $value->id . "=" . $value->get_id() . ", filename=" . $val
         }
       }
 
+    //_//REMOVE 2026/04 *****
+    //_//DEBUG To debug JavaScript calling, activate this code
+    //_//leo REMOVER! xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+    //_// function add_comment(): 1776/9737
+    //_require_once("ilm_debug/escreva.php");
+    //_$userid = $USER->id;
+    //_$data = date('Y_m_d_h_s');
+    //_$contexto = $this->generateCallTrace(); // debug_backtrace()
+    //_$texto  = " userid=" . $userid . ", data=" . $data . ", iassign_statementid=" . $iassign_statementid . " - antes de require_capability('mod/iassign:view')\n";
+    //_$texto .= " Entrou no 'add_comment()\n'. this->context->id=" . $this->context->id;
+    //_//$resp = writeContent("", "", "comentario_view_leo.txt", $texto);
+    //_$resp = writeContent("", "", "comentario_view_felipe.txt", $contexto . "\n" . $texto);
+    //_//leo REMOVER! xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx	
+    //_//REMOVE 2026/04 *****
+
     $content = $this->search_comment_submission($id_submission);
     ob_end_clean();
     header("Connection: close\r\n");
@@ -1661,8 +1862,10 @@ echo "{files}: id=" . $value->id . "=" . $value->get_id() . ", filename=" . $val
     // Send email to users:
     $iassign_submission = $DB->get_record("iassign_submission", array("id" => $id_submission));
 
-    $this->send_alert_new_comment($submission_comment, $iassign_submission->userid);
-    }
+    if ($comment) // has comment
+      $this->send_alert_new_comment($submission_comment, $iassign_submission->userid);
+    else $this->send_alert_new_comment("Error: comment not sent!", $iassign_submission->userid);
+    } // function add_comment()
 
 
   /// This method alerts envolved to new comment sent
@@ -1692,11 +1895,11 @@ echo "{files}: id=" . $value->id . "=" . $value->get_id() . ", filename=" . $val
     $text .= "<a href=\"" . new moodle_url('/mod/iassign/view.php', array('id' => $this->cm->id)) . "\">" . $iassign->name . "</a> &#8811; \n";
 
     $url_submissao = new moodle_url('/mod/iassign/view.php', 
-        array(
-          'id' => $this->cm->id, 
-          'action' => 'viewsubmission', 
-          'iassign_current' => $this->activity->get_activity()->id,
-          'userid_iassign' => $USER->id));
+      array(
+        'id' => $this->cm->id, 
+        'action' => 'viewsubmission', 
+        'iassign_current' => $this->activity->get_activity()->id,
+        'userid_iassign' => $USER->id));
 
     $text .= "<a href=\"" . $url_submissao . "\">" . $this->activity->get_activity()->name . "</a></p>\n";
     $text .= "<div style='margin-left: .5rem;'>\n";
@@ -1719,7 +1922,6 @@ echo "{files}: id=" . $value->id . "=" . $value->get_id() . ", filename=" . $val
     $userfrom = \core_user::get_noreply_user();
 
     if (has_capability('mod/iassign:evaluateiassign', $this->context, $USER->id)) { // a teacher has sent the comment:
-
       // other teachers receive also: (excepts the sender)
       foreach ($teachers as $teacher) {
         if ($teacher->id != $USER->id) {
@@ -1733,7 +1935,7 @@ echo "{files}: id=" . $value->id . "=" . $value->get_id() . ", filename=" . $val
             '', 
             false,
             $userfrom->email,
-            'Não responda a esta mensagem' //TODO: internacionalizar
+            get_string('comment_not_answer_this', 'iassign') // 'Do not answer this message'
             );
           $message = new \core\message\message();
           $message->component = 'mod_iassign';
@@ -1764,7 +1966,7 @@ echo "{files}: id=" . $value->id . "=" . $value->get_id() . ", filename=" . $val
         '',
         false,
         $userfrom->email,
-        'Não responda a esta mensagem' //TODO: internacionalizar
+        get_string('comment_not_answer_this', 'iassign') // 'Do not answer this message'
         );
       $url_student = new moodle_url('/mod/iassign/view.php',
         array(
@@ -1798,7 +2000,7 @@ echo "{files}: id=" . $value->id . "=" . $value->get_id() . ", filename=" . $val
           '',
           false,
           $userfrom->email,
-          'Não responda a esta mensagem' //TODO: internacionalizar
+          get_string('comment_not_answer_this', 'iassign') // 'Do not answer this message'
           );
         $message = new \core\message\message();
         $message->component = 'mod_iassign';
@@ -1821,6 +2023,8 @@ echo "{files}: id=" . $value->id . "=" . $value->get_id() . ", filename=" . $val
 
   /// This method gets the content from the iLM and register it
   //  It could be the "exercise template" (teacher) or an answer (student)
+  //  If student answer: the answer must be registered in table {iassign_submission} (perhaps also in {submission_comment}, {iassign_allsubmissions})
+  //  In 2022/10/05 was fixed to allow the registration of new solutions send by the student (even when the grade is reduced)
   function get_answer () {
 
     global $USER, $CFG, $DB, $OUTPUT;
@@ -1829,7 +2033,7 @@ echo "{files}: id=" . $value->id . "=" . $value->get_id() . ", filename=" . $val
     $submission_comment = optional_param('submission_comment', NULL, PARAM_TEXT);
     $submission_ajax    = optional_param('iLM_ajax', NULL, PARAM_TEXT);
 
-    if ($submission_ajax == 1) ob_start();
+    if ($submission_ajax == 1) ob_start(); // submission through JavaScript => do not present echoes
 
     $comment = false;
     if ($submission_comment)
@@ -1838,30 +2042,37 @@ echo "{files}: id=" . $value->id . "=" . $value->get_id() . ", filename=" . $val
     // receives data of iLM using the current activity
     $iassign_ilm = $DB->get_record("iassign_ilm", array("id" => $this->activity->get_activity()->iassign_ilmid)); // has automatic evaluation?
     $iassign = $DB->get_record("iassign", array("id" => $this->activity->get_activity()->iassignid)); // activity
-    // receives data of submission of current activity
+    // Receives data of submission of current activity: the field 'activity' of class 'activity' has all fields of {iassign_statement}
     $iassign_submission = $DB->get_record("iassign_submission", array("iassign_statementid" => $this->activity->get_activity()->id, "userid" => $this->userid_iassign)); // data about student solution
 
     // receives post and get
-    $iLM_PARAM_ActivityEvaluation = optional_param('iLM_PARAM_ActivityEvaluation', 0, PARAM_INT); // 1 - activity evaluated as correct / 0 - activity evaluated as incorrect
-    $iLM_PARAM_RealGrade = optional_param('iLM_PARAM_RealGrade', 0, PARAM_FLOAT);
+    $iLM_PARAM_ActivityEvaluation = optional_param('iLM_PARAM_ActivityEvaluation', 0, PARAM_INT); // 1 - activity evaluated as correct ; 0 - activity evaluated as incorrect
+    $iLM_PARAM_RealGrade = optional_param('iLM_PARAM_RealGrade', 0, PARAM_FLOAT); // the grade send by the iLM automatic evaluator (if it has one): a value between 0 and 1
 
     //2016/02/16: IMPORTANTE trocar formatador para "nao formatado", pois esta destruindo o conteudo do arquivo
     $iLM_PARAM_ArchiveContent = optional_param('iLM_PARAM_ArchiveContent', NULL, PARAM_RAW); // answer file (ATTENTION: do not change format, use RAW in order to ensure the correct content)
     $MA_POST_Info = optional_param('MA_POST_Info', NULL, PARAM_FORMAT);
     $MA_POST_SystemData = optional_param('MA_POST_SystemData', NULL, PARAM_FORMAT);
-    $return_get_answer = optional_param('return_get_answer', 0, PARAM_INT);
+
+    //TODO: With $return_get_answer == 1 implies that the new submission will over-write the old one, even with a smaller grade
+    //TODO: To be implemented: we can use JS functions 'overwrite()' and 'nooverwrite()' (bellow) to the student to choose over-write or not
+    // $return_get_answer = optional_param('return_get_answer', 0, PARAM_INT);
+    $return_get_answer = optional_param('return_get_answer', 1, PARAM_INT); // if 1 then register new submission even if the grade is reduced from 1.0 to any lower value
     $msg = '';
 
+    // If the activity is defined to store all submissions
     if ($this->activity->get_activity()->store_all_submissions == 1) {
+      $activity_scale = $this->activity->get_activity()->grade; // get {iassign_statement}.grade (to be used to weighted the student grade from [0,1])
       $newentry = new stdClass();
       $newentry->iassign_statementid = $this->activity->get_activity()->id;
       $newentry->userid = $this->userid_iassign;
       $newentry->timecreated = time();
-      $newentry->grade = round($iLM_PARAM_RealGrade, 2);
+      //2023/05/25 $newentry->grade = round($iLM_PARAM_RealGrade, 2);
+      $newentry->grade = round($iLM_PARAM_RealGrade * $activity_scale, 2); // iLM must return through 'getEvaluation()' a value between 0 and 1
       $newentry->answer = $iLM_PARAM_ArchiveContent;
 
       $DB->insert_record("iassign_allsubmissions", $newentry);
-    }
+      }
 
     // Feedback
     // Activity status: 0 => not post 1; => post; 2 => evaluated as incorrect; 3 => evaluated as correct
@@ -1880,28 +2091,37 @@ echo "{files}: id=" . $value->id . "=" . $value->get_id() . ", filename=" . $val
 
     $return = $CFG->wwwroot . "/mod/iassign/view.php?action=view&id=" . $id . "&iassign_submission_current=" . $this->iassign_submission_current . "&userid_iassign=" . $this->userid_iassign . "&iassign_current=" . $this->activity->get_activity()->id;
 
-    $return_last = "&nbsp;<a href='" . $return . "'>" . iassign_icons::insert('return_home') . '&nbsp;' . get_string('return_iassign', 'iassign') . "</a>";
+    $return_last = " <a href='" . $return . "'>" . iassign_icons::insert('return_home') . ' ' . get_string('return_iassign', 'iassign') . "</a>\n";
 
-    $link_return = "&nbsp;<a href='" . $this->return . "'>" . iassign_icons::insert('home') . '&nbsp;' . get_string('activities_page', 'iassign') . "</a>";
-    print '<table  width=100% >';
+    $link_return = " <a href='" . $this->return . "'>" . iassign_icons::insert('home') . ' ' . get_string('activities_page', 'iassign') . "</a>\n";
+    print "<table  width=100% >\n";
 
     if ($iLM_PARAM_ArchiveContent == - 1 || empty($iLM_PARAM_ArchiveContent)) { // if ($iLM_PARAM_ActivityEvaluation == -1)
-      //TODO alterar aqui???
+      //TODO Does it need review?
       $this->write_solution = 0; // necessary in order to take note in Moodle 'grade' system
       // empty_answer_post = No solution was posted.
       if ($comment)
-        print '<tr><td colspan=2><br>' . get_string('empty_answer_post', 'iassign') . '</br>' . get_string('confirm_add_comment', 'iassign') . '</td>';
+        print '<tr><td colspan=2><br>' . get_string('empty_answer_post', 'iassign') . '</br>' . get_string('confirm_add_comment', 'iassign') . '</td>' . "\n";
       else
-        print '<tr><td colspan=2><br>' . get_string('empty_answer_post', 'iassign') . '</td>';
-      print '<tr><td width=40% align=right>' . $return_last . '&nbsp;' . $link_return . '</td></tr>';
-    } else {
+        print '<tr><td colspan=2><br>' . get_string('empty_answer_post', 'iassign') . '</td>' . "\n";
+      print '<tr><td width=40% align=right>' . $return_last . ' ' . $link_return . '</td></tr>' . "\n";
+      }
+    else { // if ($iLM_PARAM_ArchiveContent == - 1 || empty($iLM_PARAM_ArchiveContent))
+
+      $this->write_solution = 1; // indicate that this answer must overwrite the old one
+
       if ($iassign_ilm->evaluate == 1 && $this->activity->get_activity()->automatic_evaluate == 1) { // iLM with automatic evaluator
+        //TODO Do compare with previous soluction to prevent update to one answer with a smaller grade?
+        // The student grade must be a value between 0 and 1: 0 => complete wrong ; 1 => 100% correct!
         if (intval($iLM_PARAM_ActivityEvaluation) == 1) {
-          // Correct answer!!
-          //TODO apelei - o melhor e' alterar acima o 'write_solution=0'?
-          $this->write_solution = 1; //
+        // if (true) { // after 2022/10/04: accept any new submission (overwrite, even when the grade is reduced!)
+          // intval($iLM_PARAM_ActivityEvaluation) == 1 => correct answer!!
+          //TODO Perhaps, must we use 'write_solution=0'?
+
+          // $this->write_solution = 1; // indicate that this answer must overwrite the old one
 
           $status = 3;
+
           $grade_student = $iLM_PARAM_RealGrade; // evaluated as correct solution submitted is assigned the note pattern of activity
 
           $msg = '<tr><td colspan=2>' . iassign_icons::insert('feedback_correct') . '<br>' . get_string('get_answer_correct', 'iassign') . '</td>';
@@ -1916,15 +2136,16 @@ echo "{files}: id=" . $value->id . "=" . $value->get_id() . ", filename=" . $val
             ));
           $event->add_record_snapshot('course', $this->course);
           $event->trigger();
-        } else { // else if (intval($iLM_PARAM_ActivityEvaluation) == 1)
+          }
+        else { // else if (intval($iLM_PARAM_ActivityEvaluation) == 1)
           // Wrong answer...: get_answer_incorrect
           $status = 2;
           $grade_student = $iLM_PARAM_RealGrade; // evaluated as incorrect solution
-          $msg = '<tr><td colspan=2>' . iassign_icons::insert('feedback_incorrect') . '<br>' . get_string('get_answer_incorrect', 'iassign') . '</td>';
+          $msg = '<tr><td colspan=2>' . iassign_icons::insert('feedback_incorrect') . '<br>' . get_string('get_answer_incorrect', 'iassign') . '</td>' . "\n";
 
           // log record
-          $info = $iassign->name . "&nbsp;-&nbsp;" . $this->activity->get_activity()->name . "&nbsp;-&nbsp;" . get_string('feedback_incorrect', 'iassign') .
-            '&nbsp;-&nbsp;' . get_string('grade_iassign', 'iassign') . $grade_student;
+          $info = $iassign->name . " - " . $this->activity->get_activity()->name . " - " . get_string('feedback_incorrect', 'iassign') .
+            " - " . get_string('grade_iassign', 'iassign') . $grade_student;
           // Trigger module viewed event.
           $event = \mod_iassign\event\submission_created::create(array(
             'objectid' => $this->iassign->id,
@@ -1933,7 +2154,7 @@ echo "{files}: id=" . $value->id . "=" . $value->get_id() . ", filename=" . $val
             ));
           $event->add_record_snapshot('course', $this->course);
           $event->trigger();
-        } // else if (intval($iLM_PARAM_ActivityEvaluation) == 1)
+          } // else if (intval($iLM_PARAM_ActivityEvaluation) == 1)
         // Presents to the learner the result of the automatic evaluate?
         if ($this->activity->get_activity()->show_answer == 0) { // no...
           print '<tr><td width=60% ><strong>' . iassign_icons::insert('post') . get_string('get_answer', 'iassign') . '</strong></td>';
@@ -1955,7 +2176,8 @@ echo "{files}: id=" . $value->id . "=" . $value->get_id() . ", filename=" . $val
           print '<tr>';
           print $msg;
           }
-      } else { // if ($iassign_ilm->evaluate == 1 && $this->activity->get_activity()->automatic_evaluate == 1)
+        }
+      else { // if ($iassign_ilm->evaluate == 1 && $this->activity->get_activity()->automatic_evaluate == 1)
         $status = 1;
         $grade_student = $iLM_PARAM_RealGrade; // iLM not have automatic evaluator
 
@@ -1973,16 +2195,17 @@ echo "{files}: id=" . $value->id . "=" . $value->get_id() . ", filename=" . $val
         $event->add_record_snapshot('course', $this->course);
         $event->trigger();
         } // if ($iassign_ilm->evaluate == 1)
-      } // if ($iLM_PARAM_ActivityEvaluation == -1)
-    print '</tr></table>';
+      } // else of if ($iLM_PARAM_ArchiveContent == - 1 || empty($iLM_PARAM_ArchiveContent))
+    print "</tr></table>\n";
     print $OUTPUT->box_end();
 
-    // add or update evaluate
+    // Insert new entry to {iassign_statement} or update it
     if ($this->write_solution == 1) {
       $timenow = time();
 
-      // new record
+      // New record to table {iassign_submission}
       if (!$iassign_submission) {
+        $activity_scale = $this->activity->get_activity()->grade; // get {iassign_statement}.grade (to be used to weighted the student grade from [0,1])
         $newentry = new stdClass();
         $newentry->userid = $this->userid_iassign;
         // $newentry->userid = $USER->id;
@@ -1990,7 +2213,8 @@ echo "{files}: id=" . $value->id . "=" . $value->get_id() . ", filename=" . $val
         $newentry->timecreated = $timenow;
         $newentry->timemodified = $timenow;
         $newentry->answer = $iLM_PARAM_ArchiveContent;
-        $newentry->grade = round($grade_student, 2);
+        //2023/05/25 $newentry->grade = round($grade_student, 2);
+        $newentry->grade = round($iLM_PARAM_RealGrade * $activity_scale, 2); // iLM must return through 'getEvaluation()' a value between 0 and 1
         $newentry->status = $status;
         $newentry->experiment = 1;
 
@@ -2006,7 +2230,8 @@ echo "{files}: id=" . $value->id . "=" . $value->get_id() . ", filename=" . $val
           $event->trigger();
           $this->update_grade_student($newentry->userid, $newentry->iassign_statementid, $this->iassign->id);
           }
-      } elseif ($iassign_submission->status != 3) {
+      } elseif ($iassign_submission->status != 3) { // last submission is not correct
+        $activity_scale = $this->activity->get_activity()->grade; // get {iassign_statement}.grade (to be used to weighted the student grade from [0,1])
         $newentry = new stdClass();
         $newentry->id = $iassign_submission->id;
         $newentry->iassign_statementid = $iassign_submission->iassign_statementid;
@@ -2014,7 +2239,8 @@ echo "{files}: id=" . $value->id . "=" . $value->get_id() . ", filename=" . $val
         $newentry->timecreated = $iassign_submission->timecreated;
         $newentry->timemodified = $timenow;
         $newentry->answer = $iLM_PARAM_ArchiveContent;
-        $newentry->grade = round($grade_student, 2);
+        //2023/05/25 $newentry->grade = round($grade_student, 2);
+        $newentry->grade = round($iLM_PARAM_RealGrade * $activity_scale, 2); // iLM must return through 'getEvaluation()' a value between 0 and 1
         $newentry->status = $status;
         $newentry->experiment = $iassign_submission->experiment + 1;
         if (!$DB->update_record("iassign_submission", $newentry)) {
@@ -2032,8 +2258,10 @@ echo "{files}: id=" . $value->id . "=" . $value->get_id() . ", filename=" . $val
           $event->add_record_snapshot('course', $this->course);
           $this->update_grade_student($newentry->userid, $newentry->iassign_statementid, $this->iassign->id);
           }
-      } else {
-        if ($return_get_answer == 1) {
+      } else { // elseif ($iassign_submission->status != 3)
+        // last submission is correct
+        if ($return_get_answer == 1) { // register the new solution, even if it is wrong!
+          $activity_scale = $this->activity->get_activity()->grade; // get {iassign_statement}.grade (to be used to weighted the student grade from [0,1])
           $newentry = new stdClass();
           $newentry->id = $iassign_submission->id;
           $newentry->iassign_statementid = $iassign_submission->iassign_statementid;
@@ -2041,7 +2269,8 @@ echo "{files}: id=" . $value->id . "=" . $value->get_id() . ", filename=" . $val
           $newentry->timecreated = $iassign_submission->timecreated;
           $newentry->timemodified = $timenow;
           $newentry->answer = $iLM_PARAM_ArchiveContent;
-          $newentry->grade = round($grade_student, 2);
+          //2023/05/25 $newentry->grade = round($grade_student, 2);
+          $newentry->grade = round($iLM_PARAM_RealGrade * $activity_scale, 2); // iLM must return through 'getEvaluation()' a value between 0 and 1
           $newentry->status = $status;
           $newentry->experiment = $iassign_submission->experiment + 1;
           if (!$DB->update_record("iassign_submission", $newentry))
@@ -2080,19 +2309,19 @@ echo "{files}: id=" . $value->id . "=" . $value->get_id() . ", filename=" . $val
      </script>";
           $param_aux = "action=overwrite&iassign_submission_current=" . $iassign_submission->id . "&id=" . $id . "&iassign_current=" . $this->activity->get_activity()->id . "&write_solution=" . $this->write_solution . "&userid_iassign=" . $USER->id;
           $get_answer_overwrite = $CFG->wwwroot . "/mod/iassign/view.php?" . $param_aux;
-          print "<form name='formEnvio' method='post' action='$get_answer_overwrite' enctype='multipart/form-data'>";
+          print "<form name='formEnvio' method='post' action='" . $get_answer_overwrite . "' enctype='multipart/form-data'>";
           print "<p>" . get_string('last_iassign_correct', 'iassign') . "</p>";
           print "<p>" . get_string('update_iassign', 'iassign') . "</p>";
-          print "<input type='hidden' name='iLM_PARAM_ArchiveContent' value='$iLM_PARAM_ArchiveContent'/>
+          print "<input type='hidden' name='iLM_PARAM_ArchiveContent' value='" . $iLM_PARAM_ArchiveContent . "'/>
        <input type='hidden' name='iLM_PARAM_ActivityEvaluation' value='$iLM_PARAM_ActivityEvaluation'/>
-       <input type='hidden' name='MA_POST_Info' value='$MA_POST_Info'/>
-       <input type='hidden' name='MA_POST_SystemData' value='$MA_POST_SystemData'/>
+       <input type='hidden' name='MA_POST_Info' value='" . $MA_POST_Info . "'/>
+       <input type='hidden' name='MA_POST_SystemData' value='" . $MA_POST_SystemData . "'/>
        <input type='hidden' name='return_get_answer'/> ";
           print "<input type=button value='" . get_string('yes', 'iassign') . "' onClick = 'overwrite()'
-      title='" . get_string('message_update_iassign', 'iassign') . "'/>&nbsp;&nbsp;";
+      title='" . get_string('message_update_iassign', 'iassign') . "'/>\n";
           print "<input type=button value='" . get_string('no', 'iassign') . "' onClick = 'nooverwrite()'
-      title='" . get_string('message_no_update_iassign', 'iassign') . "'/>";
-          print " </form>";
+      title='" . get_string('message_no_update_iassign', 'iassign') . "'/>\n";
+          print " </form>\n";
           print $OUTPUT->box_end();
           }
         }
@@ -2139,7 +2368,7 @@ echo "{files}: id=" . $value->id . "=" . $value->get_id() . ", filename=" . $val
     } // function export_file_answer()
 
 
-  /// Prepare data to static exportation (with course name, iAsssing block name, and exercices names
+  /// Prepare data to static exportation (with course name, iAsssing block name, and exercises names
   //  @calledby $this->export_package_answer()
   //TODO Precisa terminar! //TODO_HTML
   function htmlcode_2_export ($course_fullname, $course_id, $iassign_block_id, $iassign_block_name, $array_iassign_name, $array_iassign_id, $userid, $username) {
@@ -2161,36 +2390,55 @@ echo "{files}: id=" . $value->id . "=" . $value->get_id() . ", filename=" . $val
   /// Export an package (zip) with all answer of students
   //  @calledby $this->action()
   function export_package_answer () {
-    global $DB, $CFG, $OUTPUT;
+    global $DB, $CFG, $OUTPUT, $USER;
 
     $iassign_id = optional_param('iassign_id', NULL, PARAM_INT); // ID of iAssign block of activities
+    if (!$iassign_id) // allow direct access through http?://.../moodle/mod/iassign/view.php?action=download_all_answer&id=CMID&iassignid=IASSIGNID
+      $iassign_id = optional_param('iassignid', NULL, PARAM_INT); 
+
     $iassign = $DB->get_record("iassign", array("id" => $iassign_id)); // all data from this block of iAssign activities (table '*_iassign')
     $iassign_block_name = iassign_utils::format_filename($iassign->name);
 
-    //TODO_HTML $this->course: [fullname] => Curso teste [shortname] => cursoteste1 [idnumber]
-    //TODO_HTML //echo "<br/>" . $iassign->name . ": <br/>";
-
     $userid = optional_param('userid', NULL, PARAM_INT);
-    $iassign_user = $DB->get_record("user", array("id" => $userid));
-    $username = iassign_utils::format_filename($iassign_user->firstname . '_' . $iassign_user->lastname); // user information
+    $package_all_students = false;     
+    if (!$userid) { // allow direct access through http?://.../moodle/mod/iassign/view.php?action=download_all_answer&id=CMID&iassignid=IASSIGNID
+      if (has_capability('mod/iassign:evaluateiassign', $USER->context, $USER->id)) { // Teacher (or above) access, so can export all users answers
+        $userid = $USER->id;
+        $package_all_students = true;
+        }
+      }
 
-    //TODO_HTML echo "username=$username<br/>"; exit;
+    $iassign_user = $DB->get_record("user", array("id" => $userid));
+    $username = ""; // if all student use empty name
+    if (!$package_all_students) {
+      if (isset($iassign_user->firstname)) {
+        $firstname = strtolower($iassign_user->firstname);
+        $sep_aux = "_";
+        }
+      if (isset($iassign_user->lastname)) {
+        $lastname = strtolower($iassign_user->lastname);
+        $sep_aux = "_";
+        }
+      $username = iassign_utils::format_filename($firstname . $sep_aux . $lastname) . '_'; // user information
+      }
 
     $current_date = date('Y_m_d_H');
 
-    $diretorio = $CFG->dataroot . DIRECTORY_SEPARATOR . 'temp' . DIRECTORY_SEPARATOR . 'files' . DIRECTORY_SEPARATOR; // /var/<moodledata>/temp/files/
+    $directory = $CFG->dataroot . DIRECTORY_SEPARATOR . 'temp' . DIRECTORY_SEPARATOR . 'files' . DIRECTORY_SEPARATOR; // /var/<moodledata>/temp/files/
     // If temporary directory under Moodle data does not exists => create it
-    if (!is_dir($diretorio)) {
-      mkdir($diretorio, 0755, true); // permissions: drwxr-xr-x
+    if (!is_dir($directory)) {
+      mkdir($directory, 0755, true); // permissions: drwxr-xr-x
       // created directory with permissions to be seen by everyone
       }
-
-    $zip_filename = $diretorio . 'package_iassign_' . $username . '-' . $iassign_block_name . '_' . $current_date . '.zip';
-    if (!is_writable($diretorio)) { // send a highlighted message!
+    $zip_filename = $directory . 'package_iassign_' . $username . strtolower($iassign_block_name) . '_' . $current_date . '.zip';
+    if (!is_writable($directory)) { // send a highlighted message!
       print_error('error_answer_export_dir', 'iassign'); // Error: the target directory has no permission! Please, send this message to the Moodle admin!
       exit; // just in case
       }
-    //MOOC 2014: $zip_filename = $CFG->dataroot . '/temp/ilm-' . iassign_utils::format_pathname($iassign_ilm->name . '-v' . $iassign_ilm->version) . '.ipz';
+
+    //D echo "locallib.php!export_package_answer(): iassign_id=" . $iassign_id . ", iassign_block_name=" . $iassign_block_name . ", userid=" . $userid . ", directory=" . $directory;
+    //D echo " - zip_filename=" . $zip_filename . "<br/>";
+    //D echo "<br/>"; exit;
 
     $zip = new zip_archive(); // create ZIP
     $zip->open($zip_filename); // open ZIP using the temporary file/directory
@@ -2204,24 +2452,36 @@ echo "{files}: id=" . $value->id . "=" . $value->get_id() . ", filename=" . $val
       $iassign_ilm = $DB->get_record("iassign_ilm", array("id" => $iassign_statement->iassign_ilmid));
       //TODO_HTML $vet_exerc_title[] = $iassign_statement->name;
       $extensions = explode(",", $iassign_ilm->extension);
-      $iassign_submission = $DB->get_record("iassign_submission", array("iassign_statementid" => $iassign_statement->id, "userid" => $userid));
-      if ($iassign_submission) {
-        $timemodified = '-' . userdate($iassign_submission->timemodified, '%Y_%m_%d_%H_%M');
-        $student_content = $iassign_submission->answer;
-        $student_filename = iassign_utils::format_filename($activity_name) . $timemodified . '.' . $extensions[0];
-
-        $resp = $zip->add_file_from_string($student_filename, $student_content); // add file to ZIP
-        //$resp = $zip->add_file_from_string($path_dir . $one_file, $destination . $ds . $one_file); //2 Esta versao funciona!
-
-        if ($resp) {
-          $vet_student_filename[] = $student_filename;
-          $vet_student_content[] = $student_content;
-          }
-        else { // send a highlighted message!
-          print_error('error_answer_export_file', 'iassign'); // Error: fail to insert content to the file
-          exit; // just in case
-          }
+      if ($package_all_students)
+        $array_iassign_submissions = $DB->get_records("iassign_submission", array("iassign_statementid" => $iassign_statement->id)); // get ALL students
+      else {
+        $iassign_submission = $DB->get_record("iassign_submission", array("iassign_statementid" => $iassign_statement->id, "userid" => $userid));
+        $array_iassign_submissions = array($iassign_submission); // only one student (but put in array to uniform treatment
         }
+
+      foreach ($array_iassign_submissions as $iassign_submission) { // to all students
+        if ($iassign_submission) { // student has submission to this activity
+	  $appendix_student_filename = "";
+          if ($package_all_students)
+            $appendix_student_filename = "userid_" . $iassign_submission->userid . "_"; // use the student ID
+          $timemodified = '-' . userdate($iassign_submission->timemodified, '%Y_%m_%d_%H_%M');
+          $student_content = $iassign_submission->answer;
+          $student_filename = $appendix_student_filename . iassign_utils::format_filename(strtolower($activity_name)) . $timemodified . '.' . $extensions[0];
+    
+          $resp = $zip->add_file_from_string($student_filename, $student_content); // add file to ZIP
+          //$resp = $zip->add_file_from_string($path_dir . $one_file, $destination . $ds . $one_file); //2 Esta versao funciona!
+    
+          if ($resp) {
+            $vet_student_filename[] = $student_filename;
+            $vet_student_content[] = $student_content;
+            }
+          else { // send a highlighted message!
+            print_error('error_answer_export_file', 'iassign'); // Error: fail to insert content to the file
+            exit; // just in case
+            }
+          }
+        } // foreach ($array_iassign_submissions as $iassign_submission) // to all students
+
       } // foreach ($iassign_statements as $iassign_statement)
 
     $zip->close(); // close the ZIP file
@@ -2293,104 +2553,16 @@ echo "{files}: id=" . $value->id . "=" . $value->get_id() . ", filename=" . $val
     } // function edit_grade()
 
 
-//2022: ---------------------------------------------------------------------------------------------------------------------------------
-//2022: Recuperacao {files} {iassign_statement}
-//2022/02 see_all_files_context($context, $DB)
-
-  /// Temporary: fix 'iassign_statement.filesid' and 'files.itemid' (iassign_statement.filesid <- files.id; files.itemid <- iassign_statement.id)
-  //  First version of iAssign used a random value to associate 'files.itemid' with 'iassign_statement.file'
-  //  @calledby locallib.php ! get_update_files($context_id, $component, $filearea, $iassign_statement)
-  static function update_iassign_statement_files ($iassign_statement_id, $context_id, $component, $filearea, $files_ilmid) {
-    global $DB; //2022: echo "update_iassign_statement_files:<br/>";//D2022
-    // $files = $DB->get_records("files", array("component" => "mod_iassign", "filearea" => "exercise", "contextid" => $context_id, "itemid" => $files_ilmid)); // contextid=1390 ; itemid=400 ;
-    // $sql_query = "SELECT * FROM {files} WHERE component='mod_iassign' AND filearea='exercise' AND contextid=" . $context_id . " AND filename<>'.' AND itemid=" . $files_ilmid;
-    $sql_query = "SELECT * FROM {files} WHERE component='mod_iassign' AND filearea='exercise' AND contextid=" . $context_id . " AND itemid=" . $files_ilmid;
-//echo "sql_query=" . $sql_query . "<br/>";//D2022
-    $elem_in_files = $DB->get_records_sql($sql_query);
-    if (!$elem_in_files) {
-      print "Vazio! <br/>"; //TODO: se mantiver, internacionalizar!
-      return NULL;
-      }
-    // if (count($elem_in_files)>1) { echo "Problema! Mais de um arquivo!<br/>"; return NULL; }
-    //2022: echo "#files=" . count($elem_in_files) . ": "; // print_r($elem_in_files); echo "<br/>";//D2022
-    foreach ($elem_in_files as $element_file) { // since ID is greater than 0, only "$file1 = $elem_in_files[0]" will not work!
-      if ($element_file->filename != '.') { // If not '.' is the actual file
-        $file1 = $element_file;
-//2022: echo " - files: id=" . $file1->id . "; contextid=" . $file1->contextid . "; filearea=" . $file1->filearea . "; itemid=" . $file1->itemid . " <- " . $iassign_statement_id . "<br/>";
-        // this '$file1' has the 'hashcontent' of the real file content, then it will be used to update 'iassign_statement.filesid' <- 'files.id'
-        // break;
-        }
-      // Update 'files.itemid' with 'iassign_statement.id'
-      $newentry = new stdClass();
-      $newentry->id = $element_file->id; $newentry->itemid = $iassign_statement_id;
-//2022: echo " &nbsp; &nbsp; &nbsp; &nbsp; Update 'files.itemid': "; print_r($newentry); echo "<br/>";
-
-//2022: //leo voltar a atualizacao ou deixar para ADMIN via 'settings_activities.php'???????????????????????????????????????????????????????????????????????????
-//2022:      if (!$DB->update_record('files', $newentry)) print_error('error_update', 'iassign');
-
-      }
-    // Update 'iassign_statement.filesid' with 'files.id'
-    $newentry = new stdClass();
-    $newentry->id = $iassign_statement_id; $newentry->filesid = $file1->id;
-//2022: echo " &nbsp; &nbsp; &nbsp; &nbsp; Update 'iassign_statement.filesid': "; print_r($newentry); echo "<br/>";
-
-//2022: //leo voltar a atualizacao ou deixar para ADMIN via 'settings_activities.php'???????????????????????????????????????????????????????????????????????????
-//2022:    if (!$DB->update_record('iassign_statement', $newentry)) print_error('error_update', 'iassign');
-    } // static function update_iassign_statement_files($iassign_statement_id, $context_id, $component, $filearea, $files_ilmid)
-
-
-  /// Get file from table 'files', if 'files.itemid != iassign_statement.id' then update 'files.itemid' with 'iassign_statement.id'
-  //  Usually 'context.instanceid' is 'course_modules.id' and 'course_modules.instance = iassign.id'
-  //  However since iAssign is a "block of actual activities" from "iassign_statement", we store in 'files.itemid' the 'iassign_statement.id'
-  //  @calledby function add_edit_iassign(): if ($this->action == 'edit'): to edit iAssign activity
-  static function get_update_files ($context_id, $component, $filearea, $iassign_statement, $fs) {
-    // $fs is the reference to all files in Moodle data
-echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context_id . ", " . $component . ", " . $filearea . ", " . 
-     "id=" . $iassign_statement->id . ", file=" . $iassign_statement->file . ", filesid=" . $iassign_statement->filesid .
-     ", iassign_ilmid =" . $iassign_statement->iassign_ilmid . ",name=" . $iassign_statement->name . "<br/>\n";//D2022
-    $msgAux = ""; $must_update_files_itemid = 0;
-    // To consider old versions with improper association 'files.itemid': try 'iassign_statement.id' (correct one), 'iassign_statement.file' and 'iassign_statement.filesid'
-    // Correct association: {files}->itemid = $iassign_statement->id and {files}->id=$iassign_statement->fileid;
-    $files = $fs->get_area_files($context_id, $component, $filearea, $iassign_statement->id); // try: 'iassign_statement.id'
-    if (!$files) { // Could not find with 'iassign_statement.id'
-      $msgAux .= "- Nao com 'iassign_statement.id'<br/>\n"; $must_update_files_itemid = 1;
-      $files = $fs->get_area_files($context_id, $component, $filearea, $iassign_statement->file); // try with 'iassign_statement.file'
-      if (!$files) { // Could not find with 'iassign_statement.file'
-        $msgAux .= "- Nao com 'iassign_statement.file'<br/>\n";
-        $files = $fs->get_area_files($context_id, $component, $filearea, $iassign_statement->filesid); // try with 'iassign_statement.filesid'
-        if (!$files) { // Could not find with 'iassign_statement.file'
-          //$files = $fs->get_area_files($context_id, $component, $filearea, $iassign_statement->filesid-1); // try with 'iassign_statement.filesid'-1
-          //if (!$files) { // Could not find with 'iassign_statement.file'
-          //  $msgAux .= "- Nao com 'iassign_statement.filesid'-1<br/>\n";
-            echo "ERRO completo: " . $msgAux;//D2022
-            return NULL;
-            // Desisto! $files = $fs->get_area_files($context_id, $component, $filearea, $iassign_statement->filesid); // try with 'iassign_statement.filesid'
-          //  }
-          //else { $must_update_files_itemid = $iassign_statement->filesid-1; echo "OK 4, nao com {'id,file,filesid'), mas pegou com 'iassign_statement.filesid'-1=" . $iassign_statement->filesid . "-1<br/>\n"; }
-          }
-        else { $must_update_files_itemid = $iassign_statement->filesid; echo "OK 3, nao com 'id', nem com 'file', mas pegou com 'iassign_statement.filesid'=" . $iassign_statement->filesid . "<br/>\n"; }
-        }
-      else { $must_update_files_itemid = $iassign_statement->file; echo "OK 2, nao com 'id', pegou com 'iassign_statement.file'=" . $iassign_statement->file . "<br/>\n"; }
-      }
-    else echo "OK 1, pegou com 'iassign_statement.id'=" . $iassign_statement->id . "<br/>\n";//D2022
-
-    if ($must_update_files_itemid!=0) {
-      $res_update = iassign::update_iassign_statement_files($iassign_statement->id, $context_id, $component, $filearea, $must_update_files_itemid);
-      }
-
-    foreach ($files as $file) { if ($file->get_filename() != '.') break; }
-    //$files_itemid = $file->get_itemid(); // /var/www/html/saw2021_1/lib/filestorage/stored_file.php: devolve 'files.itemid'
-    //$files_id = $file->get_id(); // file_record
-    echo "files[.]: id=" . $files_id . ", itemid=" . $files_itemid . "<br/>\n"; //D2022
-    return $file;
-    } // function get_update_files($context_id, $component, $filearea, $iassign_statement)
-//2022: Recuperacao {files} {iassign_statement}
-//2022: ---------------------------------------------------------------------------------------------------------------------------------
-
-
   /// Add or Edit interactive activities
   //  Get here when editing form and and submitted form data
-  //  @calledby $this->action()
+  //  To each activity, we have an associated file in Moodle Data (registered in {files}) with: {files}.itemid := {iassign_statement}.id and {iassign_statement}.filesid := {files}.id
+  //  Given a {iassign_statement}.id it is possible to recover its associated {files} using this (e.g. {iassign_statement}.id=10):
+  //  SELECT cm.course, cm.id, cm.instance, c.instanceid, c.id AS contextid, f.id AS files_id, f.itemid, f.author, f.timecreated, f.filename,
+  //   ia.id AS iaid, ias.file, ia.name AS ianame, ias.file AS iasfile, ias.id AS iasid, ias.name AS iasname, ias.timecreated
+  //  FROM {modules} AS m, {course_modules} AS cm, {context} AS c, {files} AS f, {iassign} AS ia, {iassign_statement} AS ias
+  //  WHERE m.name='iassign' AND m.id=cm.module AND cm.id = c.instanceid AND cm.instance = ia.id AND c.id=f.contextid AND f.component='mod_iassign'
+  //   AND ia.id=ias.iassignid AND (f.itemid=ias.file OR f.itemid=ias.id) AND ias.id=10
+  //  @calledby $this->action(): with "'add' => '$this->add_edit_iassign();'," or "'edit' => '$this->add_edit_iassign();',"
   function add_edit_iassign () {
     global $USER, $CFG, $COURSE, $DB, $OUTPUT;
     require_once('iassign_form.php');
@@ -2405,21 +2577,22 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
 
     $param->special_param1 = 0; // 'special_param1 == 1' => script of iGeom
 
-    $COURSE->cm = $id;
-    $COURSE->iassignid = $iassignid;
-    $COURSE->iassign_file_id = NULL;
+    // Trick to pass value to the Moodle form that is loaded bellow (with "$mform = new mod_iassign_form(null,...)")
+    // the last 2 are used in "iassign_form.php!definition()"
+    //x $COURSE->cm = $id; // "$id = $COURSE->cm;" but not used...
+    $COURSE->iassignid = $iassignid; // "$iassigns = $DB->get_records('iassign_statement', array('iassignid' => $COURSE->iassignid));"
+    $COURSE->iassign_file_id = NULL; // "if (!is_null($COURSE->iassign_file_id))"
 
-    $context = context_module::instance($this->cm->id);
+    // Associated {files} are registered with contextid from {context}.contextlevel = CONTEXT_MODULE
+    // ./lib/accesslib.php : CONTEXT_MODULE = 70 (CONTEXT_COURSE = 50)
+    $context = context_module::instance($this->cm->id); // use context from this course
 
-    $contextuser = context_user::instance($USER->id);
-
-    $component = 'mod_iassign';
+    $component = 'mod_iassign'; // to {files}
     $filearea = 'exercise';
 
-    if (!empty($this->iassign_current))
-      $COURSE->iassign_id = $this->iassign_current;
-    else
-      $COURSE->iassign_id = 0;
+    //x TODO remove this after a while (2023/04/19) - here $this->iassign_current is empty and $COURSE->iassign_id is never used!
+    if (!empty($this->iassign_current)) $COURSE->iassign_id = $this->iassign_current;
+    else $COURSE->iassign_id = 0;
 
     $total_of_activities = 0; // get the total number of activities in this iAssign block
 
@@ -2437,9 +2610,9 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
       $param->oldname = "";
       $param->type_iassign = 3;
       $param->proposition = "";
-      $author = $DB->get_record("user", array("id" => $USER->id));
-      $param->author_name = $author->firstname . '&nbsp;' . $author->lastname;
-      $param->author_modified_name = $author->firstname . '&nbsp;' . $author->lastname;
+      $author = $USER; //x $DB->get_record("user", array("id" => $USER->id)); --- useless since we already have {user} info.!!!
+      $param->author_name = $author->firstname . ' ' . $author->lastname . ' (' . $author->id . ')';
+      $param->author_modified_name = $author->firstname . ' ' . $author->lastname . ' (' . $author->id . ')';
       $param->author = $param->author_name;
       $param->author_modified = $param->author_modified_name;
       $COURSE->iassign_list = array();
@@ -2456,6 +2629,7 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
         }
       $param->iassign_ilmid = 0;
       $param->file = 0;
+      $param->fileid = 0; // to receive {files}.id
       $param->fileold = 0;
       $param->filename = "";
       $param->grade = $iassign_data->grade;
@@ -2473,31 +2647,31 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
       $param->show_answer = 1;
       } // if ($this->action == 'add')
     elseif ($this->action == 'edit') {
+      // First form load
+      // The update is effectively registered in {iassign_statement} and {files} bellow,
+      // in the second "elseif ($this->action == 'edit')": $iassignid = $this->activity->update_iassign($result);
       $COURSE->iassign_list = array();
       $this_activity = $this->activity->get_activity();
 
       if ($this_activity != null) { // first enter here: fill form data
         $iassign_statement_current = $this_activity; // $DB->get_record("iassign_statement", array("id" => $this_activity->id));
-
         $param->iassign_id = $iassign_statement_current->id; // oculto
         $param->iassignid = $iassign_statement_current->iassignid; // oculto
         $param->name = $iassign_statement_current->name;
         $param->oldname = $iassign_statement_current->name;
         $param->type_iassign = $iassign_statement_current->type_iassign;
         $param->store_all_submissions = $iassign_statement_current->store_all_submissions;
-
         $param->proposition = array('text' => $iassign_statement_current->proposition, ''); //'format' => $instance->introformat
-
-        $param->author_name = $iassign_statement_current->author_name; // oculto
+        $param->author_name = $iassign_statement_current->author_name; // hidden field
         $param->author = $iassign_statement_current->author_name;
-        $author = $DB->get_record("user", array('id' => $USER->id));
-        $param->author_modified_name = $author->firstname . '&nbsp;' . $author->lastname;
+        $author = $USER; //x $DB->get_record("user", array('id' => $USER->id)); --- useless since we already have {user} info.!!!
+        $param->author_modified_name = $author->firstname . ' ' . $author->lastname . ' (' . $author->id . ')';
         $param->author_modified = $param->author_modified_name;
         $dependency = explode(';', $iassign_statement_current->dependency);
         $param->iassign_list = array();
 
         // Select all other iAssign activities inside this block with dependency
-        $str_query = "SELECT * FROM {iassign_statement} s WHERE s.iassignid = '" . $iassignid . "' AND s.id!='" . $iassign_statement_current->id . "' AND s.dependency!=0";
+        $str_query = "SELECT * FROM {iassign_statement} WHERE iassignid = '" . $iassignid . "' AND id!='" . $iassign_statement_current->id . "' AND dependency!=0";
         $iassign_statement_dependency = $DB->get_records_sql($str_query);
 
         $array_dependency = array();
@@ -2508,14 +2682,14 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
           $subdependency .= $this->search_dependency($iassign_statement_current->id, $iassign_statement_dependency);
 
           // to whom this exercise depends
-          foreach ($inter as $tmp)
+          foreach ($subdependency as $tmp)
             $sub_subdependency .= $this->search_sub_dependency($tmp);
 
           $list_dependency = $subdependency . $sub_subdependency;
           $array_dependency = explode(";", $list_dependency);
           }
 
-        // Get all activities in the same iAssigment block:
+        // Get all other activities in the same iAssigment block:
         $str_query = "SELECT id, name FROM {iassign_statement} WHERE iassignid = '" . $iassignid . "' AND id!='" . $iassign_statement_current->id . "' ORDER BY position ASC";
         $all_others_iassign_statement = $DB->get_records_sql($str_query);
 
@@ -2548,10 +2722,10 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
           } // if ($all_others_iassign_statement)
 
         $param->iassign_ilmid = $iassign_statement_current->iassign_ilmid; // define iLM ID to be used to define 'select' on 'iassign_form.php'
-
         $param->fileold = 0;
         $param->filesid = 0;
-        $param->file = 0; //TODO Criar campo 'iassign_statement.filesid' para registar 'files.id' - abaixo faz '$file->get_id();'
+        $param->file = $iassign_statement_current->file;    // old version of {iassign_statement}/{files} association
+        $param->filesid = 0; // new version of {iassign_statement}/{files} association: {iassign_statement}.filesid := {files}.id and {files}.itemid := {iassign_statement}.id
         $param->filename = '';
         $param->grade = $iassign_statement_current->grade;
         $param->timecreated = $iassign_statement_current->timecreated; // hidden
@@ -2574,105 +2748,128 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
 
         //2021/12 $files_list = $fs->get_area_files($context->id, $component, $filearea, $iassign_statement_current->filesid);
         //2022/02 $files_list = $fs->get_area_files($context->id, $component, $filearea, $iassign_statement_current->id); // em alguns "_files.id" tem 'file' NAO 'id'
+        $iassign_statement_id = $iassign_statement_current->id;
+        $iassign_statement_file = $iassign_statement_current->file;
+        $iassign_statement_filesid = $iassign_statement_current->filesid;
+        //D if ($USER->id == 3) // Here: function add_edit_iassign() : elseif ($this->action == 'edit') : if ($this_activity != null) 
+        //D echo "<br/><br/><br/><br/>locallib.php: add_edit_iassign(): user.id=3: {ia}.id=" . $iassign_statement_id . ", contextid=" . $context->id . "<br/>\n"; //leo
+
+        // Get the element associated to {iassign_statement} in {files} using 'files_functions.php!get_from_files($ia_id, $ia_file, $ia_filesid, $fs, $contextid, $component, $filearea)'
+        require_once('files_functions.php'); // Get auxiliary functions to manage {iassign_statement}/{files}
+        $answer_array = get_from_files($iassign_statement_id, $iassign_statement_file, $iassign_statement_filesid, $fs, $context->id, $component, $filearea);
+        // if $f2_obj!=NULL but $f2_obj==NULL, then probably $f1_obj was recovered by 'files_functions.php!get_from_filesAll(.)' in the previous edition
+
+        if ($answer_array==NULL) {
+          if ($USER->id == 3) { //D Debug study - only {user}.id==3 sees it
+            echo " x locallib.php!add_edit_iassign(.): ERRO! {iassign_statement}.id=" . $iassign_statement_id . ", contextid=" . $context->id . " NAO esta' com {files} associado!<br/>\n"; //D
+            echo "Error: answer_array==NULL<br/>"; //D
+            echo "invalidid = " . get_string('invalidid', 'iassign') . "<br/>\n"; //D
+            // {files} : id contenthash pathnamehash contextid component filearea itemid filepath filename userid filesize mimetype status source author license timecreated
+            }
+
+          // Try to recover file in the same context with the smallest Levenstein distance from the activity name:
+          // levenshtein($str1,$str2) is the minimal number of characters you have to replace, insert or delete to transform $str1 into $str2
+          $ia_name = $iassign_statement_current->name;
+          $mindist_levenshtein = strlen($ia_name);
+          $mindist_component = '';
+          $answer_array = get_from_filesAll($fs, $context->id, 'exercise', $filearea); // $component='exercise'
+          if ($USER->id == 3) { //D Debug study - only {user}.id==3 sees it
+            if (is_null($answer_array) || !is_array($answer_array)) $count_arr = 0; //D
+            else $count_arr = count($answer_array); //D
+            }
+          foreach ($answer_array as $one_files)
+            if ($one_files->filename!='.') {
+              $dist_levenshtein = levenshtein($one_files->filename,$ia_name);
+              if ($dist_levenshtein <= $mindist_levenshtein) { // smaller distance (get always the last one - more recent one)
+                $mindist_levenshtein = $dist_levenshtein;
+                $mindist_component = 'exercise';
+                $f1_obj = $one_files;
+                }
+              } // if ($one_files->filename!='.')
+          $answer_array = get_from_filesAll($fs, $context->id, 'activity', $filearea); // $component='activity'
+          foreach ($answer_array as $one_files)
+            if ($one_files->filename!='.') {
+              $dist_levenshtein = levenshtein($one_files->filename,$ia_name);
+              if ($dist_levenshtein <= $mindist_levenshtein) { // smaller distance (get always the last one - more recent one)
+                $mindist_levenshtein = $dist_levenshtein;
+                $mindist_component = 'activity';
+                $f1_obj = $one_files;
+                }
+              } // if ($one_files->filename!='.')
+          // Now get as a 'file_storage' object (not a generic one returned fron $DB->get_records('files',...)
+          //./lib/filestorage/file_storage.php: public function get_file_instance(stdClass $filerecord)
+          if ($f1_obj != NULL) {
+            $f1_obj = $fs->get_file_instance($f1_obj);
+            }
+          $f2_obj = NULL;
+          //D print_error('invalidid', 'iassign'); // $string['invalidid'] = 'Invalid ID';
+          //D exit; // do not need 'print_error(.)' will stop execution
+          }
+        else { //DEBUG if ($answer_array==NULL)
+          //DEBUG evitar mensagens de depuracao no caso de erro de 'files_functions.php!get_from_files(.)' devolver vazio
+          $f1_obj = $answer_array[0]; // regular 'filename'
+          $f2_obj = $answer_array[1]; // directory (filename == '.')
+          } //DEBUG REMOVER if ($answer_array==NULL)
+
+        $ia_obj = $iassign_statement_current;
+
+        // 2022/10/07 Keep this until next iAssign version update
+        // ATTENTION: Some iAssign activity could have only one entry in {files} => came from duplication (using the same Moodle Data file)
+        //            TODO: every duplication of activity must generate a new copy of actual file in Moodle Data
+        //TOD: Quem nao esta' duplicando {files}: "duplicar" ou "backup"?
+        // Ver: /home/leo/projetos/iMA/lms/itarefa/novo/files_iassign_statement/sobre_recuperacao_ia_files.txt
 
         // It must have: {files}->id=$iassign_statement_current->file
-        //if ($iassign_statement_current->filesid) // new association {files}.itemid = {iassign_statement}.id       //TODO: depois deixar apenas este
-        //  $files_list = $fs->get_area_files($context->id, $component, $filearea, $iassign_statement_current->id); //TODO: depois deixar apenas este
-        //else
-        if ($iassign_statement_current->file) // old association {files}.itemid = {iassign_statement}.file
-          $files_list = $fs->get_area_files($context->id, $component, $filearea, $iassign_statement_current->file);
+        if ($f1_obj != NULL) {
+          // ---------------------------------------------------------------------------------------------------------------------------------
+          // Try to recover association {iassign_statement}/{files}
+          // It uses "files_functions.php ! update_iassignstatement_files(...)" to (eventually) reconstruct relation
+          $result = update_iassignstatement_files($DB, $ia_obj->id, $f1_obj->get_id(), $ia_obj, $f1_obj, $f2_obj, $context); // ./files_functions.php
+          if (!$result) print "Could not change {iassign_statement}.filesid=" . $ia_obj->id . " or {files}.itemid=" . $f1_obj->itemid . "<br/>";
+          // $files_list = iassign::get_update_files($context->id, $component, $filearea, $iassign_statement_current, $fs); //2022: tentativa de recupearar arquivos se perdido
 
-	// ------------------------------------------------------------------------------------------------------------------------------------
-        // Recover association {iassign_statement}/{files}
-	// It uses "files_functions.php ! update_iassignstatement_files(...)" to (eventually) reconstruct relation
-
-        //D echo "<br/><br/><br/><br/><br/><br/><br/><br/>locallib.php: add_edit_iassign(): #files_list=" . count($files_list) . "<br/>\n";
-        if (!$files_list) { // try with 'iassign_statement->filesid'
-          //D echo "locallib.php: add_edit_iassign(): com iassign_statement->id=" . $iassign_statement->id . " resulta vazio! Tente com iassign_statement->filesid=" . $iassign_statement->filesid . "<br/>\n";
-          //$files_list = $fs->get_area_files(context_module::instance($this->cm->id)->id, 'mod_iassign', 'exercise', $iassign_statement->filesid);
-          $files_list = $fs->get_area_files($context->id, 'mod_iassign', 'exercise', $iassign_statement_current->filesid);
-          if (!$files_list) { // try with 'iassign_statement->id'
-            //D echo "locallib.php: add_edit_iassign(): com iassign_statement->id=" . $iassign_statement->id . " resulta vazio! Tente com iassign_statement->id=" . $iassign_statement->id . "<br/>\n";
-            $files_list = $fs->get_area_files($context->id, 'mod_iassign', 'exercise', $iassign_statement_current->id);
+          if ($f1_obj->get_filename() != '.') { // additional security: ensure the first {files} has real "filename"
+            $param->filename = $f1_obj->get_filename();
+            $param->file = $f1_obj->get_id();
+            $param->fileold = $f1_obj->get_id();
+            $COURSE->iassign_file_id = $f1_obj->get_id(); // necessary to "iassign_form.php" (loaded bellow with "$mform = new mod_iassign_form(...)")
             }
-          //$files_list = $fs->get_area_files(context_module::instance($this->cm->id)->id, 'mod_iassign', 'exercise', $iassign_statement->filesid);
-          $files_list = $fs->get_area_files($context->id, 'mod_iassign', 'exercise', $iassign_statement_current->filesid);
-          if ($files_list) {
-            // Redefine fields {iassign_statement}.filesid and {files}.itemid such as: {iassign_statement}.filesid={files}.id; {files}.itemid={iassign_statement}.id
-            $is_obj = $iassign_statement_current;
-            $count_fs = 0;
-            foreach ($files_list as $one_files) {
-              if ($count_fs==0) $f1_obj = $one_files; // $files_list[0]; // from {files}
-              else if ($count_fs==1) $f2_obj = $one_files; // $files_list[1]; // from {files}
-              $count_fs++;
-              }
-            //D_ echo " + #files_list = " . count($files_list) . "<br/>\n";
-            //D_ echo " + is_obj: " . $is_obj->name . ", id=" . $is_obj->id . ", files=" . $is_obj->files . ", filesid=" . $is_obj->filesid . ", iassignid=" . $is_obj->iassignid
-            //D_      . ", type_iassign=" . $is_obj->type_iassign . ", author_name=" . $is_obj->author_name . ", iassign_ilmid=" . $is_obj->iassign_ilmid
-            //D_      . ", automatic_evaluate=" . $is_obj->automatic_evaluate . ", show_answer=" . $is_obj->show_answer . ", filesid=" . $is_obj->filesid
-            //D_      . ", store_all_submissions=" . $is_obj->store_all_submissions . "<br/>\n";
-            //D_ echo " + f1_obj: filename = '" . $f1_obj->get_filename() . "', id=" . $f1_obj->get_id()
-            //D_      . "', contenthash=" . $f1_obj->get_contenthash() . "', contextid=" . $f1_obj->get_contextid() . "', filearea=" . $f1_obj->get_filearea()
-            //D_      . "', itemid=" . $f1_obj->get_itemid() . "', userid=" . $f1_obj->get_userid() . "', author=" . $f1_obj->get_author()
-            //D_      . "', timecreated=" . date("d/m/Y H:i:s", $f1_obj->get_timecreated()) . "<br/>\n";
-            //D_ echo " + f2_obj: filename = '" . $f2_obj->get_filename() . "', id=" . $f2_obj->get_id()
-            //D_      . "', contenthash=" . $f2_obj->get_contenthash() . "', contextid=" . $f2_obj->get_contextid() . "', filearea=" . $f2_obj->get_filearea()
-            //D_      . "', itemid=" . $f2_obj->get_itemid() . "', userid=" . $f2_obj->get_userid() . "', author=" . $f2_obj->get_author()
-            //D_      . "', timecreated=" . date("d/m/Y H:i:s", $f2_obj->get_timecreated()) . "<br/>\n";
-            require_once('files_functions.php'); // Get auxiliary functions to manage {iassign_statement}/{files}
-            $result = update_iassignstatement_files($DB, $is_obj->id, $f1_obj->get_id(), $is_obj, $f1_obj, $f2_obj); // ./files_functions.php
-            if (!$result) print "Could not change {iassign_statement}.filesid=" . $is_obj->id . " or {files}.itemid=" . $f1_obj->itemid . "<br/>";
-            }
-          } // if (!$files_list)
+          } // if ($f1_obj != NULL)
 
-        //D //echo "locallib.php: add_edit_iassign(): contextid=" . ($this->cm->id)->id . ", iassign_statement->id=" . $iassign_statement->id . ", iassign_statement->filesid=" . $iassign_statement->filesid . ", #files_list=" . count($files_list) . "<br/>\n";
-        //D echo "locallib.php: add_edit_iassign(): contextid=" . $context->id . ", iassign_statement_current->id=" . $iassign_statement_current->id . ", iassign_statement_current->filesid=" . $iassign_statement_current->filesid . ", #files_list=" . count($files_list) . "<br/>\n";
-
-        // $files_list = iassign::get_update_files($context->id, $component, $filearea, $iassign_statement_current, $fs); //2022: tentativa de recupearar arquivos se perdido
-        if ($files_list) { // get the first {files} with real "filename"
-          foreach ($files_list as $file_item) {
-            if ($file_item->get_filename() != '.') {
-              $param->filename = $file_item->get_filename();
-              $param->file = $file_item->get_id();
-              $param->fileold = $file_item->get_id();
-              $COURSE->iassign_file_id = $file_item->get_id();
-              break; // stop at the first with a "real" filename
-              }
-            }
-          }
-
-        //TODO //MOOC2014 -- inicio
+        //TODO //MOOC2014 -- get special parameters?
         //D  $iassign_ilm_configs = $DB->get_records('iassign_statement_config', array('iassign_statementid' => $iassign_statement_current->id));
         //D  if ($iassign_ilm_configs) {
         //D  foreach ($iassign_ilm_configs as $iassign_ilm_config)
         //D  $param->{'param_'.$iassign_ilm_config->iassign_ilm_configid} = $iassign_ilm_config->param_value;
-        //D  } //MOOC2014 -- fim
+        //D  } //MOOC2014 --
         } // if ($this_activity != null)
 
       } // elseif ($this->action == 'edit')
 
-    // Get all iActivity in the iAssign block with id = $this->iassign->id
-    // It could be used to define dependency of the current activity (considering those list $iassign_list)
-    $iassign_list = $DB->get_records_list('iassign_statement', 'iassignid', array($this->iassign->id), 'position ASC');
-
+    //D Get all iActivity in the iAssign block with id = $this->iassign->id ($this->iassign has data from the form)
+    //D It could be used to define dependency of the current activity (considering those list $iassign_list)
+    //D $iassign_list = $DB->get_records_list('iassign_statement', 'iassignid', array($this->iassign->id), 'position ASC'); //2022: not used any more
     //D echo "locallib.php: add_edit_iassign(): this->iassign->id=" . $this->iassign->id . "<br/>";
     //D foreach ($iassign_list as $item) echo " - id=" . $item->id . ",  name=" . $item->name . ", iassignid=" . $item->iassignid . ",  type_iassign=" . $item->type_iassign . "<br/>";
+    //D if ($iassign_list) { $end_list = array_pop($iassign_list); $param->position = $end_list->position + 1; } else $param->position = 1;
 
-    // if ($iassign_list) { $end_list = array_pop($iassign_list); $param->position = $end_list->position + 1; } else $param->position = 1;
-    $param->position = $total_of_activities;
+    $param->position = $total_of_activities; // $total_of_activities = count($all_others_iassign_statement) + 1;
 
-    // Create form and associate its data
+    // Create form and associate its data that will be finally processed by 'locallib.php!update_iassign($param)'
+    // If {iassign_ilm}.enable == 0, then iLM remains undefined (does not appear in iLM selection)
     // 'mform1' is used in: ./mod/iassign/iassign_form.php, ./mod/iassign/settings_form.php
     // new mod_iassign_form(...) in ./mod/iassign/iassign_form.php extends /lib/formslib.php:
-    // /lib/formslib.php: __construct($action=null, $customdata=null, $method='post', $target='', $attributes=null, $editable=true, $ajaxformdata=null)
+    // ./lib/formslib.php: __construct($action=null, $customdata=null, $method='post', $target='', $attributes=null, $editable=true, $ajaxformdata=null)
     if (isset($param->iassign_ilmid)) {
       // array is additional atributes to 'form'
       // 'special_param1 == 1' => script of iGeom : <select class="custom-select" name="special_param1" id="id_special_param1"> "Assignment with script(algorithm)? (Applicable only to iGeom iLM)"
-      $mform = new mod_iassign_form(null, array('special_param1'=>$param->special_param1), 'post', null, array('id'=>'mform1', 'iassign_ilmid'=>$param->iassign_ilmid), true, null);
+      $mform = new mod_iassign_form(null, array('special_param1'=>$param->special_param1),
+        'post', null, array('id'=>'mform1', 'iassign_ilmid'=>$param->iassign_ilmid, 'author'=>$param->author, 'author_name'=>$param->author), true, null);
       }
     else {
       $mform = new mod_iassign_form(null, null, null, null, array('id'=>'mform1')); // ./mod/iassign/iassign_form.php
       }
+    // After "submit" button is pushed '$mform->get_data()' is sent to 'function update_iassign($param)'
 
     $mform->set_data($param); // define data in the form
 
@@ -2683,9 +2880,8 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
     else { // else if ($mform->is_cancelled())
 
       $result = $mform->get_data();
-      // echo "locallib.php: add_edit_iassign(): result="; print_r($result); echo "<br/>";
 
-      if ($result) {
+      if ($result) { // from: $result = $mform->get_data();
         $result->context = $context;
 
         if ($result->type_iassign == 1 || $result->type_iassign == 2)
@@ -2712,21 +2908,21 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
         if (!isset($result->iassign_ilmid) && isset($_POST['iassign_ilmid']))
           $result->iassign_ilmid = $_POST['iassign_ilmid'];
 
-        $iassign_ilm = $DB->get_record("iassign_ilm", array("id" => $result->iassign_ilmid));
-
+        // $iassign_ilm = $DB->get_record("iassign_ilm", array("id" => $result->iassign_ilmid)); //2022: not used any more
         if ($this->action == 'add') {
-
           $iassign_statement_name = $DB->get_records('iassign_statement', array('iassignid' => $result->iassignid, 'name' => $result->name));
-
-          if ($iassign_statement_name) {
+          if ($iassign_statement_name) { // if this name already exist (in the same iAssign block) launch message error!
             $this->return_home_course('error_iassign_name');
             die();
             }
 
-          // Really insert the new iActivity in table '*_iassign_statement'
+          // Really insert the new iActivity in table {iassign_statement}
+          // The form of 'ilm_manager.php' provides the {files} using its id (in GET variavel 'fileid') - copy it in {iassign_security}
+          // $file = $mform->save_stored_file(...)
           $iassignid = $this->activity->new_iassign($result); // class activity : function new_iassign($param)
 
-          $this->activity->add_calendar($iassignid); ///line 3584 of /mod/iassign/locallib.php: call to calendar_event::create()
+          $this->activity->add_calendar($iassignid); // here calls static function add_calendar($iassignid): calendar_event::create($event); [5885/9304]
+
           // Trigger module viewed event.
           $event = \mod_iassign\event\iassign_created::create(array(
             'objectid' => $iassignid,
@@ -2737,11 +2933,12 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
           $event->trigger();
 
           $this->return_home_course('iassign_add');
-
-          } // if ($this->action == 'add')
+           } // if ($this->action == 'add')
         elseif ($this->action == 'edit') {
+          // Here is the real registration in {iassign_statement} and {files}
+          // Above: $result = $mform->get_data();
+          $iassignid = $this->activity->update_iassign($result); // important: $result->file has the {files}.id selected
 
-          $iassignid = $this->activity->update_iassign($result);
           $this->activity->update_calendar($iassignid, $result->oldname);
           // Trigger module viewed event.
           $event = \mod_iassign\event\iassign_updated::create(array(
@@ -2754,7 +2951,7 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
           } // elseif ($this->action == 'edit')
 
         die();
-        } // if ($result)
+        } // if ($result): from $result = $mform->get_data();
       } // else if ($mform->is_cancelled())
 
     print $OUTPUT->header();
@@ -2845,7 +3042,8 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
     $params_temp['rawgrademax'] = $sum_grade;
     //2016 } else { $params_temp['grademax'] = 0; $params_temp['rawgrademax'] = 0; }
     $params_temp['grademin'] = 0;
-    // @calls /lib/gradelib.php: call to grade_item->insert()
+    // @calls /lib/gradelib.php: function grade_update($source, $courseid, $itemtype, $itemmodule, $iteminstance, $itemnumber, $grades=null, $itemdetails=null, $isbulkupdate=false)
+    //                           It uses the table {grade_items}
     //TODO: is there any error here in Moodle version 3.0?
     //TODO: Incorrect property 'grademax' found when inserting grade object
     //TODO: line 899 of /mod/iassign/locallib.php: call to grade_update()
@@ -2854,6 +3052,8 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
 
 
   /// Update grade of student
+  //  {iassign_statement}.grade  = maximum grade to this activity
+  //  {iassign_submission}.grade = full grade in this submission (considering [0,1]*{iassign_statement}.grade)
   function update_grade_student ($userid, $iassign_statementid, $iassignid) {
     global $CFG, $DB, $OUTPUT;
     require_once($CFG->libdir . '/gradelib.php');
@@ -2864,7 +3064,7 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
     $total_grade = 0;
     foreach ($grade_iassign_statements as $grade_iassign_statement) {
       $iassign_submission = $DB->get_record('iassign_submission', array('iassign_statementid' => $grade_iassign_statement->id, 'userid' => $userid));
-      if ($iassign_submission)
+      if ($iassign_submission) // sum all {iassign_submission}.grade
         $total_grade += $iassign_submission->grade;
       } // foreach ($grade_iassign_statements as $grade_iassign_statement)
     //D $sum_grade = $DB->get_records_sql("SELECT SUM(grade) as total
@@ -2872,6 +3072,7 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
     //TODO: REVIEW: wich one is more efficienty, '$DB->get_records' geting objects or '$DB->get_records' with 'foreach'?
     //1 $sum_grade = 0; $grade = $DB->get_records('iassign_statement', array('iassignid' => $iassignid, 'type_iassign' => 3));
     //1 foreach ($grade as $tmp) { $sum_grade += $tmp->grade; }
+    // For each {iassign_statement} in the block {iassign}, sum their max grade (field {grade})
     $array_sum_grade = $DB->get_records_sql("SELECT SUM(grade) as total FROM {iassign_statement} s WHERE s.iassignid = '$iassignid' AND s.type_iassign=3"); //2
     if (key($array_sum_grade))
       $sum_grade = key($array_sum_grade); //2
@@ -2888,8 +3089,12 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
     $params_temp['grademax'] = $sum_grade;
     $params_temp['rawgrademax'] = $sum_grade;
     //2016 } else { $params_temp['grademax'] = 0; $params_temp['rawgrademax'] = 0; }
+    
+    // Now write the grade of iAssign activity (sum of all of its {iassign_statement}.grade) to the Moodle grade book
+    // @calls /lib/gradelib.php: function grade_update($source, $courseid, $itemtype, $itemmodule, $iteminstance, $itemnumber, $grades=null, $itemdetails=null, $isbulkupdate=false)
+    //                           It uses the table {grade_items}
     grade_update('mod/iassign', $grade_iassign->course, 'mod', 'iassign', $iassignid, 0, $grades, $params_temp);
-    }
+    } // function update_grade_student($userid, $iassign_statementid, $iassignid)
 
 
   /// Display caption of icons - to the bottom page of teacher's report
@@ -2905,9 +3110,14 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
 
     if (has_capability('mod/iassign:viewreport', $this->context, $USER->id) && $this->action == 'report') {
       if ($this->action != 'print') {
-        $link_print = "<a href='" . $CFG->wwwroot . "/mod/iassign/view.php?id=" . $id . "&action=print&iassignid=" . $this->iassign->id . "'>" . iassign_icons::insert('print') . '&nbsp;' . get_string('print', 'iassign') . "</a>\n";
-        $link_export = "<a href='" . $CFG->wwwroot . "/mod/iassign/view.php?id=" . $id . "&action=export_csv&iassignid=" . $this->iassign->id . "'>" . iassign_icons::insert('export_ilm') . '&nbsp;' . get_string('export_csv', 'iassign') . "</a>\n";
+        $link_export = "<a href='" . $CFG->wwwroot . "/mod/iassign/view.php?id=" . $id . "&action=export_csv&iassignid=" . $this->iassign->id .
+          "' title='" . get_string('export_csv_help', 'iassign') . "'>" . iassign_icons::insert('export_ilm') . '&nbsp;' . get_string('export_csv', 'iassign') . "</a>\n";
+        $link_all_solutions = "<a href='" . $CFG->wwwroot . "/mod/iassign/view.php?id=" . $id . "&action=download_all_answer&iassignid=" . $this->iassign->id . 
+          "' title='" . get_string('export_all_submissions_help', 'iassign') . "'>" . iassign_icons::insert('export_ilm') . '&nbsp;' . get_string('export_all_submissions', 'iassign') . "</a>\n";
+        $link_print = "<a href='" . $CFG->wwwroot . "/mod/iassign/view.php?id=" . $id . "&action=print&iassignid=" . $this->iassign->id .
+          "' title='" . get_string('print_help', 'iassign') . "'>" . iassign_icons::insert('print') . '&nbsp;' . get_string('print', 'iassign') . "</a>\n";
         print '<td width=10% align="right">' . $link_export . '</td>' . "\n";
+        print '<td width=10% align="right">' . $link_all_solutions . '</td>' . "\n"; // export a package with ALL the submissions to ALL students to each activities
         print '<td width=15% align="right">' . $link_print . '</td>' . "\n";
         } // if ($this->action != 'print')
       print '</tr></table>' . "\n";
@@ -2928,7 +3138,7 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
     $iassign = $DB->get_record("iassign", array("id" => $iassignid)); // from table '*_iassign': id course name intro introformat activity_group grade timeavailable timedue preventlate test max_experiment
 
     // Get data of current activity : table '*_iassign_statement' = id name iassignid type_iassign proposition author_name author_modified_name iassign_ilmid file grade timemodified timecreated ...
-    $iassign_statement_activity_item = $this->activity->get_activity(); // search data of current activity: the teacher activity model
+    $iassign_statement_activity_item = $this->activity->get_activity(); // get all field to the current activity: the teacher activity model in {iassign_statement}
 
     if (!$iassign_statement_activity_item) {
       print $OUTPUT->header();
@@ -2970,7 +3180,8 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
         $iassign_submission = $DB->get_record("iassign_submission", array("id" => $this->iassign_submission_current)); // data about activity current
       else
         $iassign_submission = $DB->get_record("iassign_submission", array("iassign_statementid" => $this->activity->get_activity()->id, "userid" => $this->userid_iassign)); // data about student solution
-      } else {
+      }
+    else {
         $iassign_submission = $DB->get_record("iassign_submission", array("iassign_statementid" => $this->activity->get_activity()->id, "userid" => $this->userid_iassign)); // data about student solution
         }
 
@@ -2978,14 +3189,14 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
       $this->update_comment($iassign_submission->id);
 
     //2021/12 $file = $iassign_statement_activity_item->filesid;
-    $file = $iassign_statement_activity_item->id;
+    // $file = $iassign_statement_activity_item->id; - nao usado aqui!
 
     // 1 when open previous file; 2 when the activity is redone!; 3 when the teacher enter in the activity
     // 1 => locallib.php: view_iassign_current(): action=view will set write_solution=0!!!!!
     // 2 => locallib.php: view_iassign_current(): action=repeat will set write_solution=0!!!!!
     // 3 => locallib.php: view_iassign_current(): action=viewsubmission will set write_solution=0!!!!!
 
-    $this->bottonPost = 0; // hide submit button
+    $this->allowPostButton = 0; // hide submit button
     //xxx $this->write_solution = 0; // disable recording solution (however, iVProg allow the learner to edit previou solution)
     $this->view_iassign = false; // disable visualization of activity
     $repeat = "";
@@ -2993,33 +3204,33 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
     $student_answer = "";
     $comment = "";
 
-    // *** Teacher access (view learner's submission)
+    // *** Teacher access (view learner's submission) or view the exercise
     if (($this->action != 'viewsubmission') && has_capability('mod/iassign:evaluateiassign', $USER->context, $USER->id)) {
       //TODO leo Verificar se o correto eh '$this->context' ou '$USER->context' como deixei
 
       // It is not 'viewsubmission' and it is teacher or 'non editing teacher'?
       // ---> access teacher for test
 
-      if ($iassign_statement_activity_item->type_iassign != 1) // type_iassign=1 => activity of type "example" - not submit button for submission
-        $this->bottonPost = 1;
+      if ($iassign_statement_activity_item->type_iassign != 1) // type_iassign=1 => activity of type "example" - usually does not allow submit button
+        $this->allowPostButton = 1;
 
       print $OUTPUT->box('<p><strong>' . get_string('area_specific_teacher', 'iassign') . '</strong></p>');
 
       $this->activity->view_dates();
-      $USER->iassignEdit = $this->bottonPost;
+      $USER->iassignEdit = $this->allowPostButton; // To be used by "./mod/iassign/ilm_handers/*.php"
       $this->activity->show_info_iassign();
-     
+
+      // Prepare variable "$enderecoPOST" that is used in the JS code in /mod/iassign/ilm_handlers/html5.php
       if ($iassign_submission) {
-        //xxx $param_aux = "action=get_answer&iassign_submission_current=" . $iassign_submission->id . "&id=" . $id . "&iassign_current=" . $this->activity->get_activity()->id . "&write_solution=" . $this->write_solution . "&userid_iassign=" . $USER->id;
-        $param_aux = "action=get_answer&iassign_submission_current=" . $iassign_submission->id . "&id=" . $id . "&iassign_current=" . $this->activity->get_activity()->id . "&userid_iassign=" . $USER->id;
+        //xxx Removed tag "write_solution": . "&write_solution=" . $this->write_solution .
+        $param_aux = "action=get_answer&iassign_submission_current=" . $iassign_submission->id . "&id=" . $id . "&iassign_current=" .
+          $this->activity->get_activity()->id . "&userid_iassign=" . $USER->id;
       } else {
-        //xxx $param_aux = "action=get_answer&id=" . $id . "&iassign_current=" . $this->activity->get_activity()->id . "&write_solution=" . $this->write_solution . "&userid_iassign=" . $USER->id;
+        //xxx Removed tag "write_solution": . "&write_solution=" . $this->write_solution .
         $param_aux = "action=get_answer&id=" . $id . "&iassign_current=" . $this->activity->get_activity()->id . "&userid_iassign=" . $USER->id;
         }
-
       $enderecoPOST = "" . $CFG->wwwroot . "/mod/iassign/view.php?" . $param_aux;
 
-      //if ($ilm->confirms_jar($iassign_statement_activity_item->file, $iassign_ilm->file_jar, $this->cm->id))
       // Prepare tags to present the iLM
       print $OUTPUT->box($ilm->view_iLM($iassign_statement_activity_item, $student_answer, $enderecoPOST, true));
 
@@ -3048,6 +3259,7 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
         $has_row_column = False;
         $element_matrix_iassign = $USER->matrix_iassign[$row][$column];
         }
+
       $msgViewAction = "view.php?action=viewsubmission&id=$id&iassign_submission_current=";
       $msgUserId_current = "&userid_iassign=" . $this->userid_iassign . "&iassign_current=";
       // next_activity
@@ -3084,9 +3296,9 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
       print $OUTPUT->box_start();
       print '<table width=100% border=0 valign="top"><tr>' . "\n";
       print '<td width=80%><font color="blue"><strong>' . get_string('area_available', 'iassign') . '</strong></font><br>' . "\n";
-      if ($user_data) // additional security (if occurs programming errors in $$url_next, $url_previous...)
+      if ($user_data) // additional security (if occurs programming errors in $url_next, $url_previous...)
         print $OUTPUT->user_picture($user_data);
-      print '&nbsp;' . $user_data->firstname . '&nbsp;' . $user_data->lastname;
+      print ' ' . $user_data->firstname . ' ' . $user_data->lastname;
       print '</td>' . "\n";
       print '<td width=20% align=right>' . "\n";
       print '<table width=50 cellpadding="0">';
@@ -3165,8 +3377,8 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
           print " <input type='hidden' name='return_status'>\n";
           print "</form>\n";
 
-          print '<p><strong>' . get_string('grade_student', 'iassign') . '</strong>&nbsp;' . $iassign_submission->grade . "</p>\n";
-          print '<p><strong>' . get_string('grade_iassign', 'iassign') . '</strong>&nbsp;' . $iassign_statement_activity_item->grade . "</p>\n";
+          print '<p><strong>' . get_string('grade_student', 'iassign') . '</strong> ' . $iassign_submission->grade . "</p>\n";
+          print '<p><strong>' . get_string('grade_iassign', 'iassign') . '</strong> ' . $iassign_statement_activity_item->grade . "</p>\n";
           $edit_grade = $CFG->wwwroot . "/mod/iassign/view.php?action=edit_grade&id=" . $id . "&userid_iassign=" . $this->userid_iassign . "&iassign_current=" . $this->activity->get_activity()->id . "&iassign_submission_current=" . $this->iassign_submission_current . "&row=" . ($row) . "&column=" . ($column);
           print "
   <script type='text/javascript'>
@@ -3192,12 +3404,12 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
           print "</form>";
 
           $url_answer = "" . $CFG->wwwroot . "/mod/iassign/view.php?" . "action=download_answer&iassign_submission_id=" . $iassign_submission->id . "&id=" . $id;
-          print '<p><strong>' . get_string('experiment', 'iassign') . '</strong>&nbsp;' . $iassign_submission->experiment . ' <a href="' . $url_answer . '">' . iassign_icons::insert('download_assign') . '</a></p>';
+          print '<p><strong>' . get_string('experiment', 'iassign') . '</strong> ' . $iassign_submission->experiment . ' <a href="' . $url_answer . '">' . iassign_icons::insert('download_assign') . '</a></p>';
 
-          print '<p><strong>' . get_string('timemodified', 'iassign') . '</strong>&nbsp;' . userdate($iassign_submission->timemodified) . '</p>';
+          print '<p><strong>' . get_string('timemodified', 'iassign') . '</strong> ' . userdate($iassign_submission->timemodified) . '</p>';
           $teacher = $DB->get_record("user", array('id' => $iassign_submission->teacher));
           if ($teacher)
-            print '<p><strong>' . get_string('last_modification', 'iassign') . '</strong>&nbsp;' . $teacher->firstname . '</p>' . "\n";
+            print '<p><strong>' . get_string('last_modification', 'iassign') . '</strong> ' . $teacher->firstname . '</p>' . "\n";
           } // if ($iassign_submission->experiment > 0)
         print '</td>';
         } // if ($iassign_statement_activity_item->type_iassign == 3)
@@ -3205,7 +3417,8 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
       print '</tr></table>';
       print $OUTPUT->box_end();
 
-      $USER->iassignEdit = $this->bottonPost;
+      //TODO It can be removed, since now we have the field {iassign_statement}.editingbehavior?
+      $USER->iassignEdit = $this->allowPostButton; // To be used by "./mod/iassign/ilm_handers/*.php"
 
       print activity::toggle_columns_script();
 
@@ -3213,23 +3426,21 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
         // Put the iLM to
         print $OUTPUT->box_start();
         print '<p><strong>' . $last_iassign . '</strong></p>';
-        //d if ($ilm->confirms_jar($iassign_statement_activity_item->file, $iassign_ilm->file_jar, $this->cm->id )) {
         $enderecoPOST = "";
         // Prepare tags to present the iLM
         print $ilm->view_iLM($iassign_statement_activity_item, $student_answer, $enderecoPOST, false);
-        //d } // if ($this->confirms_jar($iassign_statement_activity_item->file, $iassign_ilm->file_jar))
 
         print $OUTPUT->box_end();
         } // if ($iassign_submission && $allow_resubmission)
       else { // if ($iassign_submission && $allow_resubmission) - techer view student answer
-	// If '$student_answer' is empty, then the student does not submit any solution to the exercice
+        // If '$student_answer' is empty, then the student does not submit any solution to the exercise
         // ATTENTION: exception used by iGeom (exercise with "script")
         $loadTeacherActivity = false; // use 'true' whenever 'special_param1 == 1'
         if (substr($ilm_name, 0, 5)=="igeom") {
           if ($iassign_statement_activity_item->special_param1 == 1) // if 1 => use the teacher activity with some complement from the student (in iGeom = GEO + SCR)
             $loadTeacherActivity = true;
           }
-	else
+        else
         if (!$student_answer) { //2022/01 this student does not submit any soluction => load the teacher content
           $loadTeacherActivity = true;
           }
@@ -3242,7 +3453,7 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
         print $OUTPUT->box($ilm->view_iLM($iassign_statement_activity_item, $student_answer, $enderecoPOST, $loadTeacherActivity));
         }
 
-      //2020 Eliminei daqui o codigo para colocar o quadro com area para enivar e ler comentarios
+      //2020 Eliminei daqui o codigo para colocar o quadro com area para enviar e ler comentarios
       //2020 Estava subordinado ao: elseif (($this->action == 'viewsubmission') && has_capability('mod/iassign:evaluateiassign', $USER->context, $USER->id))
       //2020 e com isso NAO permitia aluno ter o quadro para envio!
       //2020 Foi para final dessa funcao 'view_iassign_current()'
@@ -3260,25 +3471,34 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
         // activity of type example - not submit button for submission
         $this->view_iassign = true;
         //TODO rever esta condicao para iMA que nao fazem autoavaliacao
-      } elseif ($iassign_statement_activity_item->type_iassign == 2 && $iassign_ilm->evaluate == 1) {
+        } 
+      elseif ($iassign_statement_activity_item->type_iassign == 2 && $iassign_ilm->evaluate == 1) {
         // activity of type test - iLM automatic evaluator - submit button for submission
         if ($iassign_statement_activity_item->timeavailable < $time_now && $iassign_statement_activity_item->timedue > $time_now) { // activity within of deadline
-          $this->bottonPost = 1;
+          $this->allowPostButton = 1;
           $this->view_iassign = true;
-        } else
+          }
+        else {
+          $this->allowPostButton = 0;
           $this->view_iassign = false;
-      } elseif ($iassign_statement_activity_item->type_iassign == 3) { // type_iassign=3 => activity of type "exercise" - submit button and automatic evaluation
-        // activity of type exercise (learner can send his answer, if yet open...)
+          }
+        }
+      elseif ($iassign_statement_activity_item->type_iassign == 3) { // type_iassign=3 => activity of type "exercise" - submit button and automatic evaluation
+        // Activity of type exercise (learner can send his answer, if yet open...)
+        // $iassign_statement_activity_item has {iassign_statement} = id name iassignid type_iassign ... timedue preventlate test
         $this->view_iassign = true;
-        if ($iassign_statement_activity_item->timeavailable > $time_now) // due date expired
+        if ($iassign_statement_activity_item->timeavailable > $time_now) { // activity not yet available
           $this->view_iassign = false;
-        elseif ($iassign_statement_activity_item->timedue > $time_now || $iassign_statement_activity_item->preventlate == 1) { // activity within due date
-          $this->bottonPost = 1; // allow the submit button
+          }
+        elseif ($iassign_statement_activity_item->timedue > $time_now || $iassign_statement_activity_item->preventlate == 1) {
+          // Activity open: due date not expired
+          $this->allowPostButton = 1; // allow the submit button
           // Look at table 'iassign_submission' ('iassign_submission.experiment' is the number of submissions)
 
-          $repeat_title = ' title="' . get_string('repeat_alt', 'iassign') . '" '; // 'Use this button to redo the activity'
-
+          // action=repeat will set write_solution=0 => the iLM allow to edit the "old" solution
+          $repeat_title = ' title="' . get_string('repeat_alt', 'iassign') . '" '; // Use this button to 'redo the activity'
           if (!$iassign_submission || $this->action == 'repeat' || ($iassign_submission && $allow_resubmission)) {
+            // No submission OR action repeat (from scratch) OR (has submission and is allowed to edit it)
             if (!$iassign_submission) {
               $str_iassign_submission_id = '';
               $str_iassign_submission_answer = '';
@@ -3288,13 +3508,11 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
               $str_iassign_submission_answer = $iassign_submission->answer;
               }
             if ($this->action != 'repeat') {
-              $repeat = "<a href='view.php?action=repeat&id="
-                 . $id . "&userid_iassign=" . $USER->id . "&iassign_current="
-                 . $this->activity->get_activity()->id . "&iassign_submission_current="
-                 . $str_iassign_submission_id . "'" . $repeat_title . ">"
-                 . iassign_icons::insert('repeat') . '&nbsp;' . get_string('repeat', 'iassign') . "</a>\n";
+              $repeat = "<a href='view.php?action=repeat&id=" . $id . "&userid_iassign=" . $USER->id . "&iassign_current="
+                 . $this->activity->get_activity()->id . "&iassign_submission_current=" . $str_iassign_submission_id
+                 . "'" . $repeat_title . ">" . iassign_icons::insert('repeat') . ' ' . get_string('repeat', 'iassign') . "</a>\n";
               }
-            $this->bottonPost = 1;
+            $this->allowPostButton = 1;
             $this->write_solution = 1; // can register his submission
             $student_answer = $str_iassign_submission_answer;
             }
@@ -3303,41 +3521,58 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
             $last_iassign = get_string('last_iassign', 'iassign');
             if ($iassign_submission) {
               $repeat = "<a href='view.php?action=repeat&id=" . $id . "&userid_iassign=$USER->id&iassign_current=" . $this->activity->get_activity()->id .
-                "&iassign_submission_current=" . $iassign_submission->id . "'" . $repeat_title . ">" . iassign_icons::insert('repeat') . '&nbsp;' . get_string('repeat', 'iassign') . "</a>\n";
+                "&iassign_submission_current=" . $iassign_submission->id . "'" . $repeat_title . ">" . iassign_icons::insert('repeat') . ' ' . get_string('repeat', 'iassign') . "</a>\n";
               $student_answer = $iassign_submission->answer;
             } else {
               $repeat = "<a href='view.php?action=repeat&id=" . $id . "&userid_iassign=$USER->id&iassign_current=" . $this->activity->get_activity()->id .
-                "'" . $repeat_title . ">" . iassign_icons::insert('repeat') . '&nbsp;' . get_string('repeat', 'iassign') . "</a>\n";
+                "'" . $repeat_title . ">" . iassign_icons::insert('repeat') . ' ' . get_string('repeat', 'iassign') . "</a>\n";
               }
             }
-        } elseif ($iassign_statement_activity_item->test == 1) { // allowed to test after expired due date
+          } //  elseif ($iassign_statement_activity_item->timedue > $time_now || $iassign_statement_activity_item->preventlate == 1)
+
+        elseif ($iassign_statement_activity_item->test == 1) { // allowed to test after expired due date
           if ($this->action == 'repeat' || ($iassign_submission && $iassign_submission->experiment < 1)) {
-            $this->bottonPost = 1;
+            $this->allowPostButton = 1;
             $this->write_solution = 0; // if iVProg it is valid to the learner to edit previous solution
           } else {
             $last_iassign = get_string('last_iassign', 'iassign');
             if ($iassign_submission) {
               $repeat = "<a href='view.php?action=repeat&id=" . $id . "&userid_iassign=$USER->id&iassign_current=" . $this->activity->get_activity()->id .
-                "&iassign_submission_current=" . $iassign_submission->id . "'" . $repeat_title . ">" . iassign_icons::insert('repeat') . '&nbsp;' . get_string('repeat', 'iassign') . "</a>\n";
+                "&iassign_submission_current=" . $iassign_submission->id . "'" . $repeat_title . ">" . iassign_icons::insert('repeat') . ' ' . get_string('repeat', 'iassign') . "</a>\n";
               $student_answer = $iassign_submission->answer;
             } else {
               // Symbol of "redo activity"
               $repeat = "<a href='view.php?action=repeat&id=" . $id . "&userid_iassign=$USER->id&iassign_current=" . $this->activity->get_activity()->id .
-                "'" . $repeat_title . ">" . iassign_icons::insert('repeat') . '&nbsp;' . get_string('repeat', 'iassign') . "</a>\n";
+                "'" . $repeat_title . ">" . iassign_icons::insert('repeat') . ' ' . get_string('repeat', 'iassign') . "</a>\n";
               }
             }
           } // elseif ($iassign_statement_activity_item->test == 1)
-        elseif ($iassign_statement_activity_item->test == 0)
+
+        elseif ($iassign_statement_activity_item->test == 0) {
           $this->view_iassign = false;
+          }
+
         } // elseif ($iassign_statement_activity_item->type_iassign == 3)
 
-      if ($iassign_submission)
-        $param_aux = "action=get_answer&iassign_submission_current=" . $iassign_submission->id . "&id=" . $id . "&iassign_current=" . $this->activity->get_activity()->id .
-          "&write_solution=" . $this->write_solution . "&userid_iassign=" . $USER->id;
-      else
-        $param_aux = "action=get_answer&id=" . $id . "&iassign_current=" . $this->activity->get_activity()->id . "&write_solution=" . $this->write_solution . "&userid_iassign=" . $USER->id;
-
-      $enderecoPOST = "" . $CFG->wwwroot . "/mod/iassign/view.php?" . $param_aux;
+      if ($iassign_statement_activity_item->timeavailable <= $time_now &&
+          ($iassign_statement_activity_item->timedue > $time_now || $iassign_statement_activity_item->preventlate==1)
+         ) { // 2023/05/30
+        // Enter if, and only if, exercise is AVAILABLE and ( ON TIME OR allow submission after due date )
+        // $iassign_statement_activity_item->preventlate == 0
+        // {iassign_statement} = id name iassignid type_iassign ... timedue preventlate test: preventlate==0 <=> do NOT allow submission after due date
+        // Prepare variable "$enderecoPOST" that is used in the JS code in /mod/iassign/ilm_handlers/html5.php
+        if ($iassign_submission)
+          $param_aux = "action=get_answer&iassign_submission_current=" . $iassign_submission->id . "&id=" . $id . "&iassign_current=" . $this->activity->get_activity()->id .
+            "&write_solution=" . $this->write_solution . "&userid_iassign=" . $USER->id;
+        else
+          $param_aux = "action=get_answer&id=" . $id . "&iassign_current=" . $this->activity->get_activity()->id . "&write_solution=" . $this->write_solution . "&userid_iassign=" . $USER->id;
+        // iLM: to be used to the iLM to where it must send the student answer
+        $enderecoPOST = "" . $CFG->wwwroot . "/mod/iassign/view.php?" . $param_aux;
+        }
+      else { // Otherwise, set address to process answer as empty
+        // ilm_handlers/html5.php!show_activity_in_ilm(...  $enderecoPOST ...): will check this, if empty do NOT present "submission button" nor allow sending
+        $enderecoPOST = ""; // do NOT allow send if after due date
+        }
 
       $this->activity->view_dates(); // prints "Type of activity:", "Available from:"
 
@@ -3355,7 +3590,6 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
           } else {
             $dependencys = explode(';', $iassign_statement_activity_item->dependency);
             print '<p><strong>' . get_string('dependency', 'iassign') . '</strong></p>' . "\n";
-
             foreach ($dependencys as $dependency) {
               if ($dependency) {
                 $dependencyiassign = $DB->get_record("iassign_statement", array("id" => $dependency));
@@ -3378,14 +3612,14 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
                   $flag_dependency = false;
                   } // if ($dependencysubmissions)
 
-                print '<p>&nbsp;' . $icon . $dependencyiassign->name . '</p>' . "\n";
+                print '<p> ' . $icon . $dependencyiassign->name . '</p>' . "\n";
                 } // if ($dependency)
               } // foreach ($dependencys as $dependency)
             } // if ($iassign_statement_activity_item->dependency == 0)
           } // if ($iassign_statement_activity_item->type_iassign == 3)
 
         if ($flag_dependency == false) {
-          print '<strong>' . get_string('message_dependency', 'iassign') . '</strong>' . "\n";
+          print '<strong>' . get_string('message_dependency', 'iassign') . '</strong>.' . "\n";
           $this->view_iassign = false;
           print '</tr></table>' . "\n";
           }
@@ -3407,62 +3641,79 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
             print '<strong>' . get_string('status', 'iassign') . '</strong>' . "\n";
 
             if ($iassign_statement_activity_item->show_answer == 1) {
-
-              // check status of solution sent by the student
+              // Check status of solution sent by the student:
               if ($iassign_submission) {
-                switch ($iassign_submission->status) {
+                switch ($iassign_submission->status) { // {iassign_submission}.status = 3 => 'correct'; 2 => 'incorrect'; 1 => 'post'; 0 => 'not_post'
                   case 3 :
-                    print iassign_icons::insert('correct') . '&nbsp;' . get_string('correct', 'iassign') . '&nbsp;' . $comment;
+                    print iassign_icons::insert('correct') . ' ' . get_string('correct', 'iassign') . ' ' . $comment;
                     break;
                   case 2 :
-                    print iassign_icons::insert('incorrect') . '&nbsp;' . get_string('incorrect', 'iassign') . '&nbsp;' . $comment;
+                    print iassign_icons::insert('incorrect') . ' ' . get_string('incorrect', 'iassign') . ' ' . $comment;
                     break;
                   case 1 :
-                    print iassign_icons::insert('post') . '&nbsp;' . get_string('post', 'iassign') . '&nbsp;' . $comment;
+                    print iassign_icons::insert('post') . ' ' . get_string('post', 'iassign') . ' ' . $comment;
                     break;
                   default :
-                    print iassign_icons::insert('not_post') . '&nbsp;' . get_string('not_post', 'iassign') . '&nbsp;' . $comment;
+                    print iassign_icons::insert('not_post') . ' ' . get_string('not_post', 'iassign') . ' ' . $comment;
                     $repeat = "";
                     $last_iassign = "";
                   } // switch ($iassign_submission->status)
               } else {
-                  print iassign_icons::insert('not_post') . '&nbsp;' . get_string('not_post', 'iassign') . '&nbsp;' . $comment;
+                  print iassign_icons::insert('not_post') . ' ' . get_string('not_post', 'iassign') . ' ' . $comment;
                   $repeat = "";
                   $last_iassign = "";
                 }
 
               if ($iassign_submission && $iassign_submission->experiment > 0) {
-                print '<p><strong>' . get_string('grade_student', 'iassign') . ':</strong>&nbsp;' . $iassign_submission->grade;
-                print '&nbsp;&nbsp;(' . get_string('grade_iassign', 'iassign') . ':&nbsp;' . $iassign_statement_activity_item->grade . ')</p>' . "\n";
+                // {iassign_statement}.grade  = float representing the maximum score in the activity
+                // {iassign_submission}.grade = float representing the student real grade (must be <= {iassign_statement}.grade)
+                // {iassign_submission}.grade = grade_from_iLM*{iassign_statement}.grade (grade_from_iLM must be a float value in [0,1])
+                // Messages: grade_max='Maximum score' ; grade='Grade activity'
+                if ($iassign_submission->grade)
+                  $student_grade = $iassign_submission->grade;
+                else
+                  $student_grade = 0; // security
+                if ($iassign_statement_activity_item->grade) // prevent max grade indefined => zero
+                  $ia_max_grade = $iassign_statement_activity_item->grade; // get max grade in {iassign_statement}
+                else // If 'else' is executed, the {iassign_statement}.grade must be fixed by the teacher!
+                  $ia_max_grade = 10; // security: if {iassign_statement}.grade empty, set the default 10...
 
-                print '<p><strong>' . get_string('experiment_student', 'iassign') . '</strong>&nbsp;' . $iassign_submission->experiment;
+                //D echo "locallib.php!view_iassign_current(): ia_max_grade=" . $ia_max_grade . ", student_grade=" . $student_grade . "<br/>";
+                // To prevent changes provoking errors: probably iLM send wrong value (by evaluation button?)...
+                if ($student_grade > $ia_max_grade) $msg_grade = $ia_max_grade;
+                else $msg_grade = $student_grade;
+
+                print '<p><strong>' . get_string('grade', 'iassign') . '</strong> ' . $msg_grade; // "Grade activity:"
+                print ' (' . get_string('grade_max', 'iassign') . ': ' . $iassign_statement_activity_item->grade . ')</p>' . "\n";
+
+                print '<p><strong>' . get_string('experiment_student', 'iassign') . '</strong> ' . $iassign_submission->experiment;
 
                 if ($iassign_statement_activity_item->max_experiment == 0)
-                  print '&nbsp;&nbsp(' . get_string('experiment_iassign', 'iassign') . '&nbsp;' . get_string('ilimit', 'iassign') . ')</p>' . "\n";
+                  print ' (' . get_string('experiment_iassign', 'iassign') . ' ' . get_string('ilimit', 'iassign') . ')</p>' . "\n";
                 else {
-                  print '&nbsp;&nbsp(' . get_string('experiment_iassign', 'iassign') . '&nbsp;' . $iassign_statement_activity_item->max_experiment . ')</p>' . "\n";
+                  print ' (' . get_string('experiment_iassign', 'iassign') . ' ' . $iassign_statement_activity_item->max_experiment . ')</p>' . "\n";
                   if ($iassign_submission->experiment >= $iassign_statement_activity_item->max_experiment) {
                     $repeat = "";
-                    $last_iassign .= "&nbsp;<font color=red>" . get_string('attempts_exhausted', 'iassign') . '</font>' . "\n";
-                    $this->bottonPost = 0;
+                    $last_iassign .= " <font color=red>" . get_string('attempts_exhausted', 'iassign') . '</font>' . "\n";
+                    $this->allowPostButton = 0;
                     $this->write_solution = 0;
                     }
                   } // else if ($iassign_statement_activity_item->max_experiment == 0)
 
-                print '<p><strong>' . get_string('timemodified', 'iassign') . '</strong>&nbsp;' . userdate($iassign_submission->timemodified) . '</p>' . "\n";
+                print '<p><strong>' . get_string('timemodified', 'iassign') . '</strong> ' . userdate($iassign_submission->timemodified) . '</p>' . "\n";
                 $teacher = $DB->get_record("user", array('id' => $iassign_submission->teacher));
                 if ($teacher)
-                  print '<p><strong>' . get_string('last_modification', 'iassign') . '</strong>&nbsp;' . $teacher->firstname . '</p>' . "\n";
+                  print '<p><strong>' . get_string('last_modification', 'iassign') . '</strong> ' . $teacher->firstname . '</p>' . "\n";
                 } // if ($iassign_submission && $iassign_submission->experiment > 0)
 
               } // if ($iassign_statement_activity_item->show_answer==1)
             else {
               if (!isset($iassign_submission) || $iassign_submission->status == 0) {
-                print iassign_icons::insert('not_post') . '&nbsp;' . get_string('not_post', 'iassign') . '&nbsp;' . $comment;
+                print iassign_icons::insert('not_post') . ' ' . get_string('not_post', 'iassign') . ' ' . $comment;
                 $repeat = "";
                 $last_iassign = "";
               } elseif ($iassign_submission->status == 1) {
-                print iassign_icons::insert('post') . '&nbsp;' . get_string('post', 'iassign') . '&nbsp;' . $comment;
+                print iassign_icons::insert('post') . ' ' . get_string('post', 'iassign') . ' ' . $comment;
                 }
               }
 
@@ -3487,17 +3738,25 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
           print '<div class="proposition">' . $iassign_statement_activity_item->proposition . '</div>' . "\n";
 
           $output = $OUTPUT->box_start();
-          $USER->iassignEdit = $this->bottonPost;
+          $USER->iassignEdit = $this->allowPostButton; // To be used by "./mod/iassign/ilm_handers/*.php"
+
+          //leo Re-submission
+          //D echo " * locallib.php: view_iassign_current(): !iassign_submission : action=" . $this->action . ", answer=" . $iassign_submission->answer . "<br/>\n"; //leo
+          // view_iLM: $retorno = $typec::show_activity_in_ilm($iassign_statement_activity_item, $student_answer, $enderecoPOST, $view_teacherfileversion);
 
           // ---
           // Presents the iLM
-          // Prepare tags to present the iLM
+          // Prepare tags to present the iLM: it use 'ilm_handlers/<{iassign_statement}.type>.php' typec::show_activity_in_ilm(.)
           if (!$iassign_submission || $this->action == 'repeat') { // or $iassign_submission->answer==0
-            $student_answer = ""; //?
+            $student_answer = ""; // when student never answer this exercise reaches this point
+
             $output .= $ilm->view_iLM($iassign_statement_activity_item, $student_answer, $enderecoPOST, true); // presents iLM and true => see the teacher file
+
           } elseif ($iassign_submission && $iassign_submission->answer == '0') {
             $student_answer = "";
-            $output .=  $ilm->view_iLM($iassign_statement_activity_item, $student_answer, $enderecoPOST, true); // presents iLM
+
+            $output .= $ilm->view_iLM($iassign_statement_activity_item, $student_answer, $enderecoPOST, true); // presents iLM
+
           } else {
             // When student is redoing his activity
 
@@ -3508,21 +3767,18 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
                 $loadTeacherActivity = true;
               }
 
+            // Will calls "./ilm_handlers/html5.php!show_activity_in_ilm(.)"
             $output .= $ilm->view_iLM($iassign_statement_activity_item, $student_answer, $enderecoPOST, $loadTeacherActivity); // presents iLM
+
             }
 
           //1 Desse modo entre area para comentario, mas nao seu botao separado - deixar para o final com botao!
           //1 if ($iassign_statement_activity_item->type_iassign == 3) {
           //1   $history_comment = '';
-          //1   if ($iassign_submission) {
-          //1     $history_comment = $this->search_comment_submission($iassign_submission->id);
-          //1     }
-          //1   if (!empty($history_comment)) {
+          //1   if ($iassign_submission) { $history_comment = $this->search_comment_submission($iassign_submission->id); }
+          //1   if (!empty($history_comment))
           //1     $output .= "\n  <table id='outlinetable' class='generaltable boxaligncenter' cellpadding='5' width='100%'>\n" .
-          //1       "   <tr><th>" . get_string('history_comments', 'iassign') . "</th></tr>\n"; //
-          //1     $output .= $history_comment;
-          //1     $output .= "</table>\n";
-          //1     }
+          //1       "   <tr><th>" . get_string('history_comments', 'iassign') . "</th></tr>\n" . $history_comment . "</table>\n";
           //1   $output .= "</form></center>\n";
           //1   $only_one_send_button = 1; // avoid put comment frame again (bellow)
           //1   }
@@ -3560,7 +3816,7 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
       $history_comment = '';
       $row = optional_param('row', 0, PARAM_INT);
       $column = optional_param('column', 0, PARAM_INT);
-      if ($iassign_submission) {
+      if ($iassign_submission) { // @calls function action(): with
         $enderecoPOSTcomment = "" . $CFG->wwwroot . "/mod/iassign/view.php?id=" . $id . "&action=newcomment&iassign_current=" . $this->activity->get_activity()->id .
           "&iassign_submission_current=" . $iassign_submission->id . "&userid_iassign=" . $this->userid_iassign . "&row=" . ($row) . "&column=" . ($column);
         $history_comment = $this->search_comment_submission($iassign_submission->id);
@@ -3580,8 +3836,12 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
 
         print " <script type='text/javascript'>
         //<![CDATA[
-        function submit_comment(url) {
-          if (document.formEnvioComment.submission_comment.value.length < 1) return;
+        function submit_comment (url) {
+          console.log('submit_comment(url): url=' + url); //DEBUG
+          if (document.formEnvioComment.submission_comment.value.length < 1) {
+            console.log('submit_comment(url): Error 1 - document.formEnvioComment.submission_comment.value.length<1');
+            return;
+            }
 
           var formData = new FormData();
           formData.append('submission_comment', document.formEnvioComment.submission_comment.value);
@@ -3595,15 +3855,16 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
                 document.getElementById('check-message-success').style.visibility = 'visible';
                 setTimeout(function(){
                   document.getElementById('check-message-success').style.visibility = 'hidden';
-              }, 3000);
+                }, 3000);
+                }
               }
-            }
-          };
+            };
           document.formEnvioComment.submission_comment.value = '';
           request.send(formData);
-        }
+          }
 
         function event_text_area (event) {
+          console.log('event_text_area(event): enderecoPOSTcomment= + " . $enderecoPOSTcomment . "'); //DEBUG
           if (event.ctrlKey && event.keyCode == 13)
             submit_comment('" . $enderecoPOSTcomment . "');
           }
@@ -3612,7 +3873,7 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
 
         $output .= "<center><form name='formEnvioComment' id='formEnvioComment1' enctype='multipart/form-data'>\n";
         $output .= "<br><p><textarea class='form-control w-50' rows='2' cols='60' name='submission_comment' onkeypress='event_text_area(event)'></textarea></p>\n";
-        $output .= "<p><button class='btn btn-primary' onclick=\"submit_comment('$enderecoPOSTcomment')\" type=button value='" . get_string('submit_comment', 'iassign') . "'>".get_string('submit_comment', 'iassign')."</button> <i id='check-message-success' class='fa fa-check' aria-hidden='true' style='position: absolute; color: green; font-size: 2.0rem; margin-left: 1rem; visibility: hidden;'></i> </p> \n";
+        $output .= "<p><button class='btn btn-primary' onclick=\"submit_comment('" . $enderecoPOSTcomment . "')\" type=button value='" . get_string('submit_comment', 'iassign') . "'>".get_string('submit_comment', 'iassign')."</button> <i id='check-message-success' class='fa fa-check' aria-hidden='true' style='position: absolute; color: green; font-size: 2.0rem; margin-left: 1rem; visibility: hidden;'></i> </p> \n";
 
         $output .= "</form> </center>\n";
 
@@ -3630,94 +3891,137 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
     } // function view_iassign_current()
 
 
-  /// Export the data from performance report into CSV file format
+  /// Export a survey of all the student submissions in the current course into CSV file format
+  //  Each student will have one line with:
+  //   student_id, student_name, [followed by 7 columns to each student submissions]
+  //  The 7 columns are: activity_id_i, activity_name_i, total_submissions_activity_i, grade_activity_i, status_activity_i, ilm_id_activity_i, ilm_name_activity_i
   function export_csv () {
     global $USER, $CFG, $DB, $OUTPUT;
-    $str = "";
-    $fields = "student_id, student_name";
+    $SEP = ';'; // CSV separator
 
-    // Finding all iassign activities for the iassign:
+    $str_csv_content = // string to be used with CSV text
+      $SEP . "Attention field 'answer' is encoded with PHP function 'base64_encode(.)'.\n" .
+      $SEP . "To process it by Python, you can use package 'base64' and function 'base64.b64decode(your_string)'.\n";
+
+    // Finding all {iassign_statement} for the current iAssign block {iassign}:
+    $fields = "student_id" . $SEP . "student_name";
     $id = $this->cm->id;
     $iassign_list = $DB->get_records_list('iassign_statement', 'iassignid', array('iassignid' => $this->iassign->id), "position ASC");
     $c = 1;
     foreach ($iassign_list as $iassign) {
-      $fields .= ", activity_id_" . $c . ", activity_name_" . $c . ", total_submissions_activity_" . $c . ", grade_activity_" . $c . ""
-         . ", status_activity_" . $c . ", ilm_id_activity_" . $c . ", ilm_name_activity_" . $c;
+      $fields .= $SEP . " activity_id_" . $c . $SEP . "activity_name_" . $c . $SEP . "total_submissions_activity_" . $c .
+        $SEP . "grade_activity_" . $c . "" . $SEP . "status_activity_" . $c . $SEP . "ilm_id_activity_" . $c .
+        $SEP . "ilm_name_activity_" . $c . $SEP . "timecreated_" . $c . $SEP . "timemodified_" . $c . $SEP . "answer_" . $c;
       $c++;
       }
+    $str_csv_content .= $fields . "\n";
 
-    // Finding enrolled students:
+    // Find all enrolled students:
     $params_temp = array('shortname' => 'student');
     $role = $DB->get_record_sql("SELECT s.id, s.shortname FROM {role} s WHERE s.shortname = :shortname", $params_temp);
     $context = context_course::instance($this->course->id);
     $params_temp = array('contextid' => $context->id, 'roleid' => $role->id);
-    $students = $DB->get_records_sql(
-        "SELECT s.userid, a.firstname, a.lastname FROM {role_assignments} s, {user} a " .
-        " WHERE s.contextid = :contextid AND s.userid = a.id AND s.roleid = :roleid " .
-        " ORDER BY a.firstname ASC,a.lastname ASC", $params_temp);
+    $sql_query = "SELECT s.userid, a.firstname, a.lastname FROM {role_assignments} s, {user} a " .
+      " WHERE s.contextid = :contextid AND s.userid = a.id AND s.roleid = :roleid " .
+      " ORDER BY a.firstname ASC,a.lastname ASC";
+    $students = $DB->get_records_sql($sql_query, $params_temp);
+      
+    // Now is exported each answer submited by each student
+    foreach ($students as $student) { // Consider each student $student in the course
+      $str_csv_content .= $student->userid . $SEP;
+      $str_csv_content .= '"' . $student->firstname . ' ' . $student->lastname . '"' . $SEP;
 
-    foreach ($students as $student) {
-      $str .= $student->userid . ',';
-      $str .= '"' . $student->firstname . ' ' . $student->lastname . '"';
-
-      foreach ($iassign_list as $iassign) {
-        $str .= ',' . $iassign->id . ',';
-        $str .= '"' . $iassign->name . '",';
+      foreach ($iassign_list as $iassign) { // Consider each submission to this student $student->userid
+        $str_csv_content .= $iassign->id . $SEP;
+        $str_csv_content .= '"' . $iassign->name . '"' . $SEP;
 
         $student_submissions = $DB->get_record("iassign_submission", array('iassign_statementid' => $iassign->id, 'userid' => $student->userid));
+        //D if ($student->userid==52) { echo "Leonardo: "; print_r($student_submissions); echo "<br/>"; }
         if ($student_submissions) {
-          $str .= $student_submissions->experiment . ',';
-          $str .= $student_submissions->grade . ',';
-          switch ($student_submissions->status) {
+          $str_csv_content .= $student_submissions->experiment . $SEP;
+          $str_csv_content .= $student_submissions->grade . $SEP;
+          switch ($student_submissions->status) { // {iassign_submission}.status = 3 => 'correct'; 2 => 'incorrect'; 1 => 'post'; 0 => 'not_post'
             case 3:
-              $str .= '"correct",';
+              $str_csv_content .= '"correct"' . $SEP;
               break;
             case 2:
-              $str .= '"incorrect",';
+              $str_csv_content .= '"incorrect"' . $SEP;
               break;
             case 1:
-              $str .= '"post",';
+              $str_csv_content .= '"post"' . $SEP;
               break;
             case 0:
-              $str .= '"not_post",';
+              $str_csv_content .= '"not_post"' . $SEP;
               break;
             }
           }
         else {
-          $str .= ',,"not_post",';
+          $str_csv_content .= $SEP . $SEP . '"not_post"' . $SEP;
           }
 
-        $str .= $iassign->iassign_ilmid . ',';
+        $str_csv_content .= $iassign->iassign_ilmid . $SEP;
 
         $ilm_activity = $DB->get_record("iassign_ilm", array('id' => $iassign->iassign_ilmid));
-        $str .= '"' . $ilm_activity->name . '"';
-        }
-      $str .= "\n";
+        if (is_null($ilm_activity) || !isset($ilm_activity->name)) ; //leo $str_csv_content .= '{iassign_ilm}.id=' . $iassign->iassign_ilmid . ' empty!';
+        else $str_csv_content .= '"' . $ilm_activity->name . '"';
+
+        if ($student_submissions) { // Also register fields: timecreated, timemodified, answer
+          $str_csv_content .=  $SEP . $student_submissions->timecreated . $SEP . $student_submissions->timemodified . $SEP .
+            base64_encode($student_submissions->answer) . $SEP;
+          }
+        else $str_csv_content .= $SEP . $SEP . $SEP . $SEP;
+        } // foreach ($iassign_list as $iassign)
+      $str_csv_content .= "\n";
       }
-    $str = $fields . "\n" . $str;
+
     header("Content-type: text/csv");
     header("Content-disposition: attachment; filename=report.csv");
+    // header("Content-type: text"); //D export as text
+    // header("Content-disposition: attachment; filename=report.txt"); //D export as text
     header("Pragma: no-cache");
     header("Cache-Control: no-store, no-cache, must-revalidate, post-check=0, pre-check=0");
-    header('Content-Length: ' . strlen($str));
+    header('Content-Length: ' . strlen($str_csv_content));
     header('Connection: close');
-    print $str;
+    print $str_csv_content;
     flush();
     } // function export_csv()
 
 
-  /// Display report of performance
+  /// Print the teachers' report (of one iAssign block {iassign}), when selected: report='Reports' | home='Home'
+  //  Page with all activities {iassign_statement} in iAssign block {iassign}: {iassign_submission} to each student
   function report () {
     global $USER, $CFG, $DB, $OUTPUT;
     $id = $this->cm->id;
-    $iassign_list = $DB->get_records_list('iassign_statement', 'iassignid', array('iassignid' => $this->iassign->id), "position ASC");
+
+    // Get all activities in this block
+    // Table 'iassign_statement' with: id; name; iassignid; type_iassign; proposition; author_name; author_modified_name; iassign_ilmid; file;
+    //   grade; timemodified; timecreated; timeavailable; timedue; preventlate; test; special_param1; position; visible; max_experiment;
+    //   dependency; automatic_evaluate; show_answer; filesid; store_all_submissions
+    //   $iassign_list[i]->type_iassign = 1 => example (not even register student's submission); 2 => test (register); 3 => (register and evaluate)
+    $temporary_iassign_list = $DB->get_records_list('iassign_statement', 'iassignid', array('iassignid' => $this->iassign->id), "position ASC");
+    // Adjust $one_iassign_statement->position setting type_iassign==2 in the last position
+    $list_exerc = array(); // temporary list to exercises (type_iassign==3)
+    $list_test = array();  // temporary list to tests     (type_iassign==2)
+    foreach ($temporary_iassign_list as $one_iassign_statement) { // count exercises and tests
+      if ($one_iassign_statement->type_iassign==2) $list_test[] = $one_iassign_statement;
+      else
+      if ($one_iassign_statement->type_iassign==3) $list_exerc[] = $one_iassign_statement;
+      }
+    $iassign_list = array();
+    foreach ($list_exerc as $one_iassign_statement) { // start with exercises
+      $iassign_list[] = $one_iassign_statement;
+      }
+    foreach ($list_test as $one_iassign_statement) { // finish with tests
+      $iassign_list[] = $one_iassign_statement;
+      }
 
     if ($this->action != 'print') {
       $title = get_string('report', 'iassign');
       print $OUTPUT->header();
       } // if ($this->action != 'print')
 
-    $this->print_main_menu();
+    $this->print_main_menu(); // line with other options: activities_page ; help_ilm  ; report  ; results ; auto_evaluate_name_config ; notifications ; add_iassign
+
     print $OUTPUT->box_start();
     $this->view_legend_icons();
     print $OUTPUT->box_end();
@@ -3726,66 +4030,80 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
       print '<table border=1 width="100%">' . "\n";
     else
       print '<table id="outlinetable" class="generaltable boxaligncenter table table-hover table-striped mt-5"  width="100%">' . "\n";
-    print '<tr><th colspan=2 class="header c1">' . iassign_utils::remove_code_message($this->iassign->name) . '</th></tr>' . "\n";
+    print '<tr><th colspan=3 class="header c1">' . iassign_utils::remove_code_message($this->iassign->name) . '</th></tr>' . "\n";
 
-    // $num = array();
-    $i = 1;
-    $num = array();
-    $stylebutton = "background: none; -webkit-box-shadow: 2px 2px 5px 0px rgba(0,0,0,0.75);-moz-box-shadow: 2px 2px 5px 0px rgba(0,0,0,0.75);box-shadow: 2px 2px 5px 0px rgba(0,0,0,0.75); min-width: 4.5rem;";
-    foreach ($iassign_list as $iassign) { // for all exercise in this block
+    // Prepare the list of all {iassign_statement} in this iAssign block {iassign}: number; due date; exercise statement ({iassign_statement}.name)
+    $i = 1; // to exercises 'students_submissions[]'
+    $students_submissions = array(); // array indexed by student index with all submissions (to all activities)
+    $array_type_iassign = array(); // array with all exercises and tests: $array_type_iassign[$i]==true => type_iassign=3
+
+    $stylebutton = "background: none; -webkit-box-shadow: 2px 2px 5px 0px rgba(0,0,0,0.75);-moz-box-shadow: 2px 2px 5px 0px rgba(0,0,0,0.75);box-shadow: 2px 2px 5px 0px rgba(0,0,0,0.75); min-width: 3.5rem;";
+    foreach ($iassign_list as $one_iassign_statement) { // for all exercise in this block, print its information: number; due date; exercise statement
       $test_exercise = "";
-      $iassign_submission = $DB->get_records("iassign_submission", array("iassign_statementid" => $iassign->id));
-      if (($iassign_submission) && $iassign->type_iassign < 3) {
-        $test_exercise = "&nbsp;<b>(" . get_string('iassign_exercise', 'iassign') . ")</b>";
-        } // if (($iassign_submission) && $iassign->type_iassign < 3)
-      if ($iassign->type_iassign == 3 || ($iassign_submission)) {
-        $num[$i] = new stdClass();
-        $num[$i]->name = $iassign->name;
-        $num[$i]->id = $i;
-        $num[$i]->iassignid = $iassign->id;
+
+      // Get all submissions to this activity (all students)
+      $iassign_submission = $DB->get_records("iassign_submission", array("iassign_statementid" => $one_iassign_statement->id));
+
+      if (($iassign_submission) && $one_iassign_statement->type_iassign < 3) { // Activity type not any more 'exercise' (however has submission)
+        // Since 2025/06/27 we also presents type_iassign=2 (tests), so this message dos not make sense any more
+        // $test_exercise = " <b>(" . get_string('iassign_exercise', 'iassign') . ")</b>"; // 'Activity has been exercise'
+        }
+      if ($one_iassign_statement->type_iassign > 1) { // 3: is 'exercise' => has evaluation grade
+        $students_submissions[$i] = new stdClass();
+        $students_submissions[$i]->name = $one_iassign_statement->name;
+        $students_submissions[$i]->id = $i;
+        $students_submissions[$i]->iassignid = $one_iassign_statement->id;
+        $students_submissions[$i]->timedue = $one_iassign_statement->timedue;
+        if ($one_iassign_statement->type_iassign == 3) { // 3: is 'exercise' => has evaluation grade
+          $students_submissions[$i]->grade = $one_iassign_statement->grade;
+          $array_type_iassign[$i] = true; // $array_type_iassign[$i]==true => type_iassign=3
+          $msg_grade = "max grade=" . $one_iassign_statement->grade;
+          }
+        else {
+          $array_type_iassign[$i] = false; // $array_type_iassign[$i]==false => type_iassign=2, is test
+          $msg_grade = "test has no grade";
+          }
+        $students_submissions[$i]->total_answers = 0; // initialize the total of answers to this activity
         print ' <tr >' . "\n";
-        print "  <td class=\"cell c1 numviews\" width=5% align='center'><strong>" . $num[$i]->id . "</strong></td>\n";
-        print "<td class=\"cell c0 actvity\">";
-        print '&nbsp;' . $num[$i]->name . '&nbsp;' . $test_exercise . "</td>";
+        print "  <td class='cell c1 numviews' width='10px' align='center'><strong>" . $students_submissions[$i]->id . "</strong></td>\n";
+        print "  <td class='cell c1' width='180px' title='" . get_string('duedate', 'iassign') . "'> " . date("d/m/Y H:i",$students_submissions[$i]->timedue) . " </td>\n";
+        print "  <td class='cell c0 actvity' title='" . $msg_grade . "'> " . $students_submissions[$i]->name . ' ' . $test_exercise . " </td>\n";
         print ' </tr>' . "\n";
         $i++;
-        } // if ($iassign->type_iassign == 3 || ($iassign_submission))
-      } // foreach ($iassign_list as $iassign)
+        } // if ($one_iassign_statement->type_iassign == 3)
+      } // foreach ($iassign_list as $one_iassign_statement)
 
-    $num_exerc = $i; // total of exercises
+    $num_exerc = $i; // total of exercises + tests + 1
 
-    print "</table>";
-    print "<p></p>";
+    print "</table>\n";
+    print "<p></p>\n";
+
+    // Reduction over 'btn' in Boost ./theme/boost/style/moodle.css:btn
+    print "<style>.btnLInE {width: 75px;line-height: 1.5; padding: 0.275rem 0.35rem; border-radius: 0.5rem; ";
+    print "transition: color 0.15s ease-in-out, background-color 0.15s ease-in-out, border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;}</style>\n";
+
     if ($this->action == 'print')
       print '<table border=1 width="100%">' . "\n";
     else // ./theme/boost/style/moodle.css: .generaltable
       print '<table id="outlinetable" class="generaltable boxaligncenter table table-hover table-striped table-bordered" cellpadding="5" width="100%">' . "\n";
     $context = context_course::instance($this->course->id);
     if ($num_exerc > 1) {
-
       // $role = $DB->get_record_sql("SELECT s.id, s.shortname FROM {$CFG->prefix}role s WHERE s.shortname = 'student'");
       $params_temp = array('shortname' => 'student');
-      $role = $DB->get_record_sql(
-        "SELECT s.id, s.shortname FROM {role} s " .
-        " WHERE s.shortname = :shortname", $params_temp);
-
+      $role = $DB->get_record_sql("SELECT s.id, s.shortname FROM {role} s WHERE s.shortname = :shortname", $params_temp);
       // $students = $DB->get_records_sql("SELECT s.userid, a.firstname, a.lastname FROM {$CFG->prefix}role_assignments s, {$CFG->prefix}user a WHERE s.contextid = '$context->id' AND s.userid = a.id AND s.roleid = '$role->id' ORDER BY a.firstname ASC,a.lastname ASC");
       $params_temp = array('contextid' => $context->id, 'roleid' => $role->id);
       $students = $DB->get_records_sql(
         "SELECT s.userid, a.firstname, a.lastname FROM {role_assignments} s, {user} a " .
         " WHERE s.contextid = :contextid AND s.userid = a.id AND s.roleid = :roleid " .
         " ORDER BY a.firstname ASC,a.lastname ASC", $params_temp);
-
       print '<tr><th class="header c1">' . get_string('students', 'iassign') . '</th>' . "\n";
-
-      $width = 90/$num_exerc;
-     
-      for ($j=1; $j<$num_exerc; $j++) { // all exercises on this block
+      $width = 85/$num_exerc; // width to each column
+      for ($j=1; $j<$num_exerc; $j++) { // all exercises on this block: initialize the counter of correct answers
         $sum_iassign_correct[$j] = 0;
-       
-        print '<th class="header c1" scope="col" style="width:'.$width.'%; text-align: center;">' . $num[$j]->id . '</th>' . "\n"; // <th class="header c1" scope="col">
+        print '<th class="header c1" scope="col" style="width:' . $width . '%; text-align: center;">' . $students_submissions[$j]->id . '</th>' . "\n";
+        // <th class="header c1" scope="col">
         }
-
       print '<th class="header c1" width=5%> ' . get_string('functions', 'iassign') . '</th>';
       $sum_iassign = $j - 1;
       print '</tr>' . "\n";
@@ -3793,34 +4111,34 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
       $sum_student = 0;
       $comment = iassign_icons::insert('comment_read');
       $sum_comment = 0;
-      $sum_correct_iassign = array();
-      $sum_correct_student = array();
-
+      $sum_correct_iassign = array(); //NOT used
+      $sum_correct_student = array(); //NOT used
       $USER->matrix_iassign = array();
       if ($students) {
-        $w = 0;
+        $total_students = 0;
         foreach ($students as $tmp) { // count students
-          $users_array[$w] = $tmp;
-          $w++;
+          $users_array[$total_students] = $tmp;
+          $total_students++;
           }
-
-        for ($x=0; $x<$w; $x++) { // for all students
+        print "<strong>" . get_string('report_total_students', 'iassign') . "</strong>: " . $total_students . "<br/>"; // 'Total of students in class'
+        for ($student_index=0; $student_index<$total_students; $student_index++) { // for all students
           print '<tr>' . "\n";
           $sum_student++;
-          $name = $users_array[$x]->firstname . '&nbsp;' . $users_array[$x]->lastname;
+          $name = $users_array[$student_index]->firstname . ' ' . $users_array[$student_index]->lastname;
           print '  <td style="vertical-align: middle;">' . $name . '</td>' . "\n";
-          $total_student = 0;
+          $total_in_activity = 0;
           $tentativas = 0;
-
           for ($j=1; $j<$num_exerc; $j++) { // for all exercise
             $sum_comment = $sum_verify_message = 0;
-
-            $student_submissions = $DB->get_record("iassign_submission", array('iassign_statementid' => $num[$j]->iassignid, 'userid' => $users_array[$x]->userid)); // data about student solution
-
+            // Now the last submission to this activity of this student
+            $student_submissions = $DB->get_record("iassign_submission", array('iassign_statementid' => $students_submissions[$j]->iassignid, 'userid' => $users_array[$student_index]->userid)); // data about student solution
             if ($student_submissions) {
-              $last_solution_submission = " title=\"" . userdate($student_submissions->timemodified) . "\" "; // timemodified: time of the last student solution
+              $students_submissions[$j]->total_answers += 1; // one more submission to this activity
+              $msg_grade = $student_submissions->grade . " &Element;  [0,1]"; // &Element; = bellong symbol
+              if ($array_type_iassign[$j] && $students_submissions[$j]->grade) // activity has grade associated
+                $msg_grade .= " => " . $students_submissions[$j]->grade * $student_submissions->grade;
+              $last_solution_submission = " title='" . userdate($student_submissions->timemodified) . ", " . $msg_grade . "' "; // timemodified: time of the last student solution
               $tentativas = $student_submissions->experiment;
-
               // Get student comments
               // $student_submissions_comment = $DB->get_record_sql("SELECT COUNT(iassign_submissionid) FROM {$CFG->prefix}ia_assign_submissions_comment WHERE iassign_submissionid = '$student_submissions->id'");
               $params_temp = array('iassign_submissionid' => $student_submissions->id);
@@ -3831,51 +4149,34 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
                 foreach ($student_submissions_comment as $tmp)
                   $sum_comment = $tmp;
 
-              // informations to previous activities
+              // Informations to allow teacher to browse previous activities (after enter in one specific student solution)
               if ($j - 1 < 1 || $j == $num_exerc) $iassign_previous = "-1";
-              else $iassign_previous = $num[$j - 1]->iassignid;
-
-              if ($x - 1 < 0 || $x == $w) $user_previous = "-1";
-              else $user_previous = $users_array[$x - 1]->userid;
+              else $iassign_previous = $students_submissions[$j - 1]->iassignid;
+              if ($student_index - 1 < 0 || $student_index == $total_students) $user_previous = "-1";
+              else $user_previous = $users_array[$student_index - 1]->userid;
 
               // next
-              if ($i - 1 > $j) $iassign_next = $num[$j + 1]->iassignid;
+              if ($i - 1 > $j) $iassign_next = $students_submissions[$j + 1]->iassignid;
               else $iassign_next = "-1";
-
-              if ($w - 1 > $x) $user_next = $users_array[$x + 1]->userid;
+              if ($total_students - 1 > $student_index) $user_next = $users_array[$student_index + 1]->userid;
               else $user_next = "-1";
-
-              $position = "&row= $x&column=$j";
-
-              $url = "" . $CFG->wwwroot . "/mod/iassign/view.php?action=viewsubmission&id=" . $id . "&iassign_submission_current=" . $student_submissions->id .
-                "&userid_iassign=" . $users_array[$x]->userid . "&iassign_current=" . $num[$j]->iassignid . "&view_iassign=" . $this->view_iassign;
-              $url .= $position;
-
+              $url = "" . $CFG->wwwroot . "/mod/iassign/view.php?action=viewsubmission&id=" . $id . "&iassign_submission_current=" . $student_submissions->id . "&userid_iassign=" .
+                $users_array[$student_index]->userid . "&iassign_current=" . $students_submissions[$j]->iassignid . "&view_iassign=" . $this->view_iassign . "&row=" . $student_index . "&column=" . $j;
               // receiver=1 - message to teacher
               // receiver=2 - message to student
               // $verify_message = $DB->get_record_sql("SELECT COUNT(iassign_submissionid) FROM {$CFG->prefix}ia_assign_submissions_comment " .
               // "WHERE iassign_submissionid = '$student_submissions->id' AND return_status='0' AND receiver='1'");
-
               $params_temp = array('iassign_submissionid' => $student_submissions->id, 'return_status' => '0', 'receiver' => '1');
               $verify_message = $DB->get_record_sql(
-                "SELECT COUNT(iassign_submissionid) FROM {iassign_submission_comment} " .
-                "WHERE iassign_submissionid = :iassign_submissionid " .
-                "  AND return_status= :return_status " .
-                "  AND receiver= :receiver", $params_temp);
-
-              if ($verify_message)
-                foreach ($verify_message as $tmp)
-                  $sum_verify_message = $tmp;
-
-              if ($sum_verify_message > 0)
-                $comment = '<i class="fa fa-comments" style="color: #658af7; font-size: 1.4rem;" aria-hidden="true"></i>';
-              else
-                $comment = '<i class="fa fa-comments" style="color: gray; font-size: 1.3rem;" aria-hidden="true"></i>';
-
-              if ($student_submissions->status == 3) {
+                "SELECT COUNT(iassign_submissionid) FROM {iassign_submission_comment} WHERE " .
+                "iassign_submissionid = :iassign_submissionid AND return_status= :return_status AND receiver= :receiver", $params_temp);
+              if ($verify_message) { foreach ($verify_message as $tmp) $sum_verify_message = $tmp; }
+              if ($sum_verify_message > 0) $comment = '<i class="fa fa-comments" style="color: #658af7; font-size: 1.4rem;" aria-hidden="true"></i>';
+              else $comment = '<i class="fa fa-comments" style="color: gray; font-size: 1.3rem;" aria-hidden="true"></i>';
+              if ($student_submissions->status == 3) { // {iassign_submission}.status = 3 => 'correct'; 2 => 'incorrect'; 1 => 'post'; 0 => 'not_post'
                 $sum_iassign_correct[$j]++;
-                $total_student++;
-                $feedback = '<i class="fa fa-check" style="color: green; font-size: 1.2rem;" aria-hidden="true"></i>';
+                $total_in_activity++;
+                $feedback = '<i class="fa fa-check" style="color: green; font-size: 1.2rem;" aria-hidden="true""></i>';
                 }
               elseif ($student_submissions->status == 2) {
                 $feedback = '<i class="fa fa-times" style="color: red; font-size: 1.2rem;" aria-hidden="true"></i>';
@@ -3886,102 +4187,77 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
               elseif ($student_submissions->status == 0) {
                 $feedback = '<i class="fa fa-question" style="color: #77229c; font-size: 1.2rem;" aria-hidden="true"></i>';
                 }
-
-              if ($this->action != 'print') {
-                if ($tentativas > 0)
-                  print '<td style="text-align: center;"> <a href="' . $url . '" ' . $last_solution_submission . '>'
-                  . '<button type="button" class="btn btn-secondary" style="'.$stylebutton.'">'
-                  . $feedback
-                  .'<span class="badge badge-light" style="font-size: 1rem; margin-left: .5rem;">'
-                  . $tentativas
-                  . '</span> </button>'
-                  . '</a>' . "\n";
-                else
-                  print '<td style="text-align: center;"> <a href="' . $url . '" ' . $last_solution_submission . '>'
-                  . '<button type="button" class="btn btn-secondary" style="'.$stylebutton.'">'
-                  . $feedback
-                  .'</button>'
-                  . '</a>' . "\n";
-
+              // Using theme "boost": 'btn-secondary' is here "/theme/boost/style/moodle.css"
+              if ($tentativas > 0)
+                print '<td style="text-align: center;"> <a href="' . $url . '" ' . $last_solution_submission . '>'
+                . '<div type="button1" class="btnLInE btn-secondary" style="' . $stylebutton . '">' . $feedback
+                . '<span class="badge badge-light" style="font-size: 1rem; margin-left: .5rem;"> '. $tentativas 
+                . '</span> </div>'. '</a>' . "\n"; //rr
+              else
+                print '<td style="text-align: center;"> <a href="' . $url . '" ' . $last_solution_submission . '>'
+                . '<div type="button1" class="btnLInE btn-secondary" style="'.$stylebutton.'">' . $feedback 
+                . '</div>' . '</a>' . "\n";
+              if ($this->action != 'print') { // do not presents comments if "print" mode
                 if ($sum_comment > 0 && $sum_verify_message > 0)
                   print '<a href="' . $url . '"> '
-                  . '<button type="button" class="btn btn-secondary" style="'.$stylebutton.'">'
-                  . $comment
-                  .'<span class="badge badge-light" style="font-size: 1rem; margin-left: .5rem;">'
-                  . $sum_verify_message . '/' . $sum_comment
-                  . '</span> </button>'
-                  . '</a>';
+                  . '<div type="button1" class="btnLInE btn-secondary" style="'.$stylebutton.'">' . $comment
+                  . '<span class="badge badge-light" style="font-size: 1rem; margin-left: .5rem;">' . $sum_verify_message . '/' . $sum_comment
+                  . '</span> </div>' . '</a>';
                 else if ($sum_comment > 0)
                   print '<a href="' . $url . '"> '
-                  . '<button type="button" class="btn btn-secondary" style="'.$stylebutton.'"> '
-                  . $comment
-                  .'<span class="badge badge-light" style="font-size: 1rem; margin-left: .5rem;">'
-                  . $sum_comment
-                  . '</span> </button>'
-                  . '</a>';
-                print '</td>' . "\n";
+                  . '<div type="button1" class="btnLInE btn-secondary" style="'.$stylebutton.'"> ' . $comment
+                  . '<span class="badge badge-light" style="font-size: 1rem; margin-left: .5rem;">' . $sum_comment
+                  . '</span> </div>' . '</a>';
                 }
-
-              if ($this->action == 'print')
-                print $feedback . '&nbsp;(' . $tentativas . ')<br>' . $comment . '&nbsp;(' . $sum_comment . ')&nbsp;' . "\n";
-
+              print '</td>' . "\n";
+              // if ($this->action == 'print') print $feedback . ' (' . $tentativas . ')<br>' . $comment . ' (' . $sum_comment . ') ' . "\n";
               } // if ($student_submissions)
             else { // if ($student_submissions) 
               // Student does not have any submission
- 
-              // informations to browse previous activities
-              if ($j - 1 < 1 || $j == $i) $iassign_previous = "-1";
-              else $iassign_previous = $num[$j - 1]->iassignid;
 
-              if ($x - 1 < 0 || $x == $w) $user_previous = "-1";
-              else $user_previous = $users_array[$x - 1]->userid;
+              // Informations to allow teacher to browse previous activities (after enter in one specific student solution)
+              if ($j - 1 < 1 || $j == $i) $iassign_previous = "-1";
+              else $iassign_previous = $students_submissions[$j - 1]->iassignid;
+              if ($student_index - 1 < 0 || $student_index == $total_students) $user_previous = "-1";
+              else $user_previous = $users_array[$student_index - 1]->userid;
 
               // next
-              if ($i - 1 > $j) $iassign_next = $num[$j + 1]->iassignid;
+              if ($i - 1 > $j) $iassign_next = $students_submissions[$j + 1]->iassignid;
               else $iassign_next = "-1";
-
-              if ($w - 1 > $x) $user_next = $users_array[$x + 1]->userid;
+              if ($total_students - 1 > $student_index) $user_next = $users_array[$student_index + 1]->userid;
               else $user_next = "-1";
-
-              $position = "&row= $x&column=$j";
-
-              $url = $CFG->wwwroot . "/mod/iassign/view.php?action=viewsubmission&id=" . $id . "&userid_iassign=" . $users_array[$x]->userid .
-                "&iassign_current=" . $num[$j]->iassignid . "&view_iassign=" . $this->view_iassign;
-              $url .= $position;
+              $url = $CFG->wwwroot . "/mod/iassign/view.php?action=viewsubmission&id=" . $id . "&userid_iassign=" . $users_array[$student_index]->userid .
+                "&iassign_current=" . $students_submissions[$j]->iassignid . "&view_iassign=" . $this->view_iassign . "&row=" . $student_index . "&column=" . $j;
               $feedback = '<i class="fa fa-question" style="color: #77229c; font-size: 1.2rem;" aria-hidden="true"></i>';
-              if ($this->action == 'print')
-                print $feedback . '&nbsp;(0)<br>' . $comment . '&nbsp;(' . $sum_comment . ')&nbsp;' . "\n";
-              else {
+              // if ($this->action == 'print') print $feedback . ' (0)<br>' . $comment . ' (' . $sum_comment . ') ' . "\n";
+              // else {
                 print '<td  style="text-align: center;"> <a href="' . $url . '">'
-                . '<button type="button" class="btn btn-secondary" style="'.$stylebutton.'">'
-                  . $feedback
-                  .'</button>'
-                . '</a>' . "\n";
-                // print '<td> &nbsp;</td>';
+                . '<div type="button1" class="btnLInE btn-secondary" style="' . $stylebutton . '">' . $feedback
+                . '</div>' . '</a>' . "\n";
                 if ($sum_comment > 0)
-                  print '<a href="' . $url . '">' . $comment . '</a> &nbsp;(' . $sum_comment . ') ' . "\n";
-                // else print '<td> &nbsp;</td>';
-                print '</td>';
-                }
+                  print '<a href="' . $url . '">' . $comment . '</a>  (' . $sum_comment . ') ' . "\n";
+                print '</td>' . "\n";
+              //   }
               } // else if ($student_submissions)
-            $USER->matrix_iassign[$x][$j] = new stdClass();
-            $USER->matrix_iassign[$x][$j]->iassign_previous = $iassign_previous;
-            $USER->matrix_iassign[$x][$j]->user_previous = $user_previous;
-            $USER->matrix_iassign[$x][$j]->iassign_next = $iassign_next;
-            $USER->matrix_iassign[$x][$j]->user_next = $user_next;
+            $USER->matrix_iassign[$student_index][$j] = new stdClass();
+            $USER->matrix_iassign[$student_index][$j]->iassign_previous = $iassign_previous;
+            $USER->matrix_iassign[$student_index][$j]->user_previous = $user_previous;
+            $USER->matrix_iassign[$student_index][$j]->iassign_next = $iassign_next;
+            $USER->matrix_iassign[$student_index][$j]->user_next = $user_next;
 
             if ($student_submissions)
-                $USER->matrix_iassign[$x][$j]->iassign_submission_current = $student_submissions->id;
+              $USER->matrix_iassign[$student_index][$j]->iassign_submission_current = $student_submissions->id;
             else
-                $USER->matrix_iassign[$x][$j]->iassign_submission_current = 0;
+              $USER->matrix_iassign[$student_index][$j]->iassign_submission_current = 0;
             //print '</td>' . "\n";
-            } // for ($j=1; $j<$num_exerc; $j++)
+            } // for ($j=1; $j<$students_submissions_exerc; $j++)
 
-          $total = $total + $total_student;
-          $porcentagem = ($total_student / ($j - 1)) * 100;
+          $total = $total + $total_in_activity;
+
+          $porcentagem = ($total_in_activity / ($j - 1)) * 100; //Attention: final grade
 
           if ($tentativas != 0 && $tentativas != null) {
-            $url_answer = "" . $CFG->wwwroot . "/mod/iassign/view.php?" . "action=download_all_answer&iassign_id=" . $this->iassign->id . "&userid=" . $users_array[$x]->userid . "&id=" . $id;
+            $url_answer = "" . $CFG->wwwroot . "/mod/iassign/view.php?" . "action=download_all_answer&iassign_id=" . $this->iassign->id . "&userid=" . $users_array[$student_index]->userid . "&id=" . $id;
             print '  <td  align="center"><a href="' . $url_answer . '">' . iassign_icons::insert('download_all_assign') . '</a></td>' . "\n";
             }
           else {
@@ -3989,25 +4265,32 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
             }
 
           print '</tr>' . "\n";
-          $sum_correct_student[$sum_student] = new stdClass();
-          $sum_correct_student[$sum_student]->name = $name;
-          $sum_correct_student[$sum_student]->sum = $total_student;
-          } // for ($x = 0; $x < $w; $x++)
+          //NOTused $sum_correct_student[$sum_student] = new stdClass();
+          //NOTused $sum_correct_student[$sum_student]->name = $name;
+          //NOTused $sum_correct_student[$sum_student]->sum = $total_in_activity;
+          } // for ($student_index = 0; $student_index < $total_students; $student_index++)
 
-        for ($i = 1; $i < $j; $i++) {
-          if (is_null($sum_iassign_correct[$i]))
-            $sum_iassign_correct[$i] = 0;
+        //NOTused for ($ii = 1; $ii < $num_exerc; $ii++) {
+        //NOTused   if (is_null($sum_iassign_correct[$ii]))
+        //NOTused     $sum_iassign_correct[$ii] = 0;
+        //NOTused   $sum_correct_iassign[$ii] = new stdClass();
+        //NOTused   $sum_correct_iassign[$ii]->sum = $sum_iassign_correct[$i];
+        //NOTused   $sum_correct_iassign[$ii]->name = $students_submissions[$i]->name;
+        //NOTused   }
 
-          $sum_correct_iassign[$i] = new stdClass();
-          $sum_correct_iassign[$i]->sum = $sum_iassign_correct[$i];
-          $sum_correct_iassign[$i]->name = $num[$i]->name;
+        // Print total of submissions per activity: last line of table
+        print " <tr><td><strong>" . get_string('report_total_submissions', 'iassign') . "</strong></td>\n"; // 'Total of submissions'
+        for ($ii = 1; $ii < $num_exerc; $ii++) {
+          print " <td  style='text-align: center;'>" . $students_submissions[$ii]->total_answers . "</td> ";
           }
-        // print '</tr></table>' . "\n";
-        }
-      } // if ($i>1)
+        print " </tr>\n";
+
+        } // if ($students)
+      } // if ($num_exerc>1)
     else {
       print_string('no_activity', 'iassign');
       }
+
     print "</table>\n";
 
     print '<p class="mt-5">' . get_string('ps_experiment', 'iassign') . "</p>\n"; // the number of atemps is...
@@ -4020,36 +4303,40 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
 
 
   /// Display graphics of performance
+  //  Used by teacher's interface: Reports | Graphics
   function stats () {
     global $USER, $CFG, $DB, $OUTPUT;
     $id = $this->cm->id;
-    $iassign_list = $DB->get_records_list('iassign_statement', 'iassignid', array('iassignid' => $this->iassign->id), "position ASC");
+    $iassign_statement_list = $DB->get_records_list('iassign_statement', 'iassignid', array('iassignid' => $this->iassign->id), "position ASC");
 
     if ($this->action != 'printstats')
       $title = get_string('graphic', 'iassign');
 
     $num = array();
-    $sum_correct_iassign = array();
-    $sum_correct_student = array();
-    $sum_student = 0;
-    $i = 1;
-    foreach ($iassign_list as $iassign) {
-      $iassign_submission = $DB->get_records("iassign_submission", array("iassign_statementid" => $iassign->id));
-      if ($iassign->type_iassign == 3) { // || ($iassign_submission)
-        $sum_iassign_correct[$i] = 0;
 
-        $num[$i] = new stdClass();
-        $num[$i]->name = $iassign->name;
-        $num[$i]->id = $i;
-        $num[$i]->iassignid = $iassign->id;
-        $i++;
-        } // if ($iassign->type_iassign == 3)
-      } // foreach ($iassign_list as $iassign)
-    $sum_iassign = $i - 1;
+    $ii = 1;
+    $total_iassign_statement = 0; // total of exercises in this iAssign block
+    foreach ($iassign_statement_list as $one_iassign_statement) {
+      //REMOVE: useless here: $iassign_submission = $DB->get_records("iassign_submission", array("iassign_statementid" => $one_iassign_statement->id));
+      if ($one_iassign_statement->type_iassign == 3) { // {iassign_statement}.type_iassign == 3 <=> is exercise
+        $total_iassign_statement++; // one more exercise
+
+        $sum_iassign_correct[$ii] = 0;
+
+        $num[$ii] = new stdClass();
+        $num[$ii]->name = $one_iassign_statement->name;
+        $num[$ii]->id = $ii; // register index by {iassign_statement}.id
+
+        $num[$ii]->iassignid = $one_iassign_statement->id; // {iassign_submission}.id xxxxxxxxxxxxx remover!!!
+        $num[$ii]->iassign_statementid = $one_iassign_statement->id; // {iassign_submission}.iassign_statementid = {iassign_statement}.id
+
+        $ii++;
+        } // if ($one_iassign_statement->type_iassign == 3)
+      } // foreach ($iassign_statement_list as $one_iassign_statement)
 
     $context = context_course::instance($this->course->id);
 
-    if ($i > 1) {
+    if ($total_iassign_statement > 0) { // it has any exercise?
       // $role = $DB->get_record_sql("SELECT s.id, s.shortname FROM {$CFG->prefix}role s WHERE s.shortname = 'student'");
       $params_temp = array('shortname' => 'student');
       $role = $DB->get_record_sql(
@@ -4064,56 +4351,69 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
         " WHERE s.contextid = :contextid AND s.userid = a.id AND s.roleid = :roleid " .
         " ORDER BY a.firstname ASC,a.lastname ASC", $params_temp);
 
-      $total = 0;
-      $sum_student = 0;
       $j = 0;
+      $total = 0;
+      $total_students_class = 0; // will receive the total of students in class
+      $aux_total_students_class = 0; // will count students in class, to define '$total_students_class'
       $sum_correct_iassign = array();
       $sum_correct_student = array();
       $sum_experiment = array();
-      if ($students) {
-        foreach ($students as $users) {
-          $sum_student++;
-          $name = $users->firstname . '&nbsp;' . $users->lastname;
+      $total_at_least_one_submission = array(); // array to register the total number of exercises with at least one submission (per exercicse)
+
+      for ($jj = 1; $jj <= $total_iassign_statement; $jj++) {
+         $sum_experiment[$jj] = 0;
+         $total_at_least_one_submission[$jj] = 0;
+         }
+
+      if ($students) { // $students has {role_assignments}.userid, {user}.firstname, {user}.lastname
+        foreach ($students as $one_user) { // For each student
+          $aux_total_students_class++;
+          $name = $one_user->firstname . ' ' . $one_user->lastname;
           // rows
-          $total_student = 0;
+          $count_student_correct_answer = 0;
 
-          for ($j = 1; $j < $i; $j++) {
-            $total_experiment = 0;
-            $student_submissions = $DB->get_record("iassign_submission", array('iassign_statementid' => $num[$j]->iassignid, 'userid' => $users->userid)); // data about student solution
-
+          for ($jj = 1; $jj <= $total_iassign_statement; $jj++) { // {iassign_submission}.iassign_statementid = {iassign_statement}.id
+            $student_submissions = $DB->get_record("iassign_submission", array('iassign_statementid' => $num[$jj]->iassignid, 'userid' => $one_user->userid)); // data about student solution
             if ($student_submissions) {
               if ($student_submissions->status == 3) {
-                $sum_iassign_correct[$j]++;
-                $total_student++;
+                $sum_iassign_correct[$jj]++;
+                $count_student_correct_answer++;
                 } // if ($student_submissions->status == 3)
-              $total_experiment += $student_submissions->experiment;
-              }
-            $sum_experiment[$j] = $total_experiment;
-            } // for ($j=1; $j<$i; $j++)
 
-          $total = $total + $total_student;
-          $sum_correct_student[$sum_student] = new stdClass();
-          $sum_correct_student[$sum_student]->name = $name;
-          $sum_correct_student[$sum_student]->sum = $total_student;
-          } // foreach ($students as $users)
+              // Sum the total number of "experiment" (if set, all of them is registerede in {iassign_allsubmissions})
+              // {iassign_submission}.experiment is the number of time student "click" in the evaluation button of the iLM
+              $total_experiment = $student_submissions->experiment;
+              $sum_experiment[$jj] += $student_submissions->experiment; // to be used in 'Total Attempts' and 'Average attempts'
+              $total_at_least_one_submission[$jj]++; // one more student with submission to this exercise - used in 'Average attempts'
+              }
+            } // for ($jj=1; $jj<$total_iassign_statement; $jj++)
+
+          $total = $total + $count_student_correct_answer;
+          $sum_correct_student[$aux_total_students_class] = new stdClass();
+          $sum_correct_student[$aux_total_students_class]->name = $name;
+          $sum_correct_student[$aux_total_students_class]->sum = $count_student_correct_answer; // total of correct exercises of this student
+          } // foreach ($students as $one_user)
+        $total_students_class = $aux_total_students_class;
         }
-      for ($i = 1; $i < $j; $i++) {
-        if (is_null($sum_iassign_correct[$i]))
-            $sum_iassign_correct[$i] = 0;
-        $sum_correct_iassign[$i] = new stdClass();
-        $sum_correct_iassign[$i]->sum = $sum_iassign_correct[$i];
-        $sum_correct_iassign[$i]->name = $num[$i]->name;
-        $sum_correct_iassign[$i]->experiment = $sum_experiment[$i];
-        } // for ($i = 1; $i < $j; $i++)
-      } // if ($i > 1)
+
+      for ($ii = 1; $ii < $total_iassign_statement; $ii++) {
+        if (is_null($sum_iassign_correct[$ii])) {
+          $sum_iassign_correct[$ii] = 0;
+          }
+        $sum_correct_iassign[$ii] = new stdClass();
+        $sum_correct_iassign[$ii]->sum = $sum_iassign_correct[$ii];
+        $sum_correct_iassign[$ii]->name = $num[$ii]->name;
+        $sum_correct_iassign[$ii]->experiment = $sum_experiment[$ii]; // {iassign_submission}.experiment : total
+        } // for ($ii = 1; $ii < $total_iassign_statement; $ii++)
+      } // if ($total_iassign_statement > 1)
 
     print $OUTPUT->header();
     $this->print_main_menu();
 
     if ($this->action != 'printstats') {
       $title = get_string('graphic', 'iassign');
-      $link_report = "<a href='" . $CFG->wwwroot . "/mod/iassign/view.php?id=" . $id . "&action=report&iassignid=" . $this->iassign->id . "'>" . iassign_icons::insert('view_report') . '&nbsp;' . get_string('report', 'iassign') . "</a>";
-      $link_print_stats = "<a href='" . $CFG->wwwroot . "/mod/iassign/view.php?id=" . $id . "&action=printstats&&iassignid=" . $this->iassign->id . "'>" . iassign_icons::insert('print') . '&nbsp;' . get_string('print', 'iassign') . "</a>";
+      $link_report = "<a href='" . $CFG->wwwroot . "/mod/iassign/view.php?id=" . $id . "&action=report&iassignid=" . $this->iassign->id . "'>" . iassign_icons::insert('view_report') . ' ' . get_string('report', 'iassign') . "</a>";
+      $link_print_stats = "<a href='" . $CFG->wwwroot . "/mod/iassign/view.php?id=" . $id . "&action=printstats&&iassignid=" . $this->iassign->id . "'>" . iassign_icons::insert('print') . ' ' . get_string('print', 'iassign') . "</a>";
       print '<table width=100%><tr>';
       print '<td align="right">' . $link_print_stats . '</td>' . "\n";
       print '<td width=15% align="right">' . $link_report . '</td>';
@@ -4121,21 +4421,27 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
 
       print "<br><br>";
       print '<table id="outlinetable" class="generaltable boxaligncenter" cellpadding="5" width="100%">' . "\n";
-      print '<tr><th colspan=5 class="header c1">' . get_string('distribution_activity', 'iassign') . '</th></tr>' . "\n";
+      print '<tr><th colspan=5 class="header c1">' . get_string('distribution_activity', 'iassign') . '</th></tr>' . "\n"; // 'Distribution of hits per activity'
       print '<tr><td class=\'cell c0 actvity\' width=35%><strong>' . iassign_utils::remove_code_message($this->iassign->name) . '</strong></td>' . "\n";
-      print '<td class=\'cell c0 actvity\' width=35%><strong>' . get_string('percentage_correct', 'iassign') . '</strong></td>' . "\n";
-      print '<td class=\'cell c0 actvity\' width=10% align="right"><strong>' . get_string('proportion_correct', 'iassign') . '</strong>' . "\n";
-      print '<td class=\'cell c0 actvity\' width=10% align="right"><strong>' . get_string('sum_experiment', 'iassign') . '</strong></td>' . "\n";
-      print '<td class=\'cell c0 actvity\' width=10% align="right"><strong>' . get_string('avg_experiment', 'iassign') . '</strong></td>' . "\n";
+      print '<td class=\'cell c0 actvity\' width=35%><strong>' . get_string('percentage_correct', 'iassign') . '</strong></td>' . "\n";           // 'Percentage of correct'
+      print '<td class=\'cell c0 actvity\' width=10% align="right"><strong>' . get_string('proportion_correct', 'iassign') . '</strong>' . "\n";  // 'Percentage of correct'
+      print '<td class=\'cell c0 actvity\' width=10% align="right"><strong>' . get_string('sum_experiment', 'iassign') . '</strong></td>' . "\n"; // 'Total Attempts'
+      print '<td class=\'cell c0 actvity\' width=10% align="right"><strong>' . get_string('avg_experiment', 'iassign') . '</strong></td>' . "\n"; // 'Average attempts'
       print '</tr>' . "\n";
       $sum_correct = 0;
-      if ($sum_correct_iassign) {
-        foreach ($sum_correct_iassign as $iassign) {
-          if (is_null($iassign->experiment))
-            $iassign->experiment = 0;
+
+      //D echo "total_students_class=" . $total_students_class . "<br/>\n"; //D 2023/09/02
+
+      if ($sum_correct_iassign) { // is any correct answer in the array?
+        $ii = 1; // exercise number
+        foreach ($sum_correct_iassign as $each_correct_answer) { // element of array with: sum, name, experiment
+          if (is_null($each_correct_answer->experiment))
+            $each_correct_answer->experiment = 0;
           $bar = "";
-          $sum = $iassign->sum;
-          $percent = ($sum / $sum_student) * 100;
+          $sum = $each_correct_answer->sum;
+
+          $percent = ($sum / $total_students_class) * 100; //Attention: final grade
+
           $text = number_format($percent, 1) . '%';
           $sum_correct += $sum;
           if ($sum > 0) {
@@ -4143,27 +4449,32 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
               $bar .= iassign_icons::insert('hbar_blue');
             $bar .= iassign_icons::insert('hbar_blue_r');
             } // if ($sum > 0)
-          print '<tr ><td class=\'cell c0 actvity\'width=35%>' . $iassign->name . '</td>' . "\n";
-          print ' <td class=\'cell c0 actvity\' width=35%>' . $bar . '&nbsp;' . $text . '</td>' . "\n";
-          print ' <td class=\'cell c0 actvity\' width=10% align="right">' . $sum . '/' . $sum_student . '</td>' . "\n";
-          print ' <td class=\'cell c0 actvity\' width=10% align="right">' . $iassign->experiment . '</td>' . "\n";
-          print ' <td class=\'cell c0 actvity\' width=10% align="right">' . number_format($iassign->experiment / $sum_iassign, 1) . '</td>' . "\n";
+
+          print '<tr ><td class=\'cell c0 actvity\'width=35%>' . $each_correct_answer->name . '</td>' . "\n";
+          print ' <td class=\'cell c0 actvity\' width=35%>' . $bar . ' ' . $text . '</td>' . "\n";                                // 'Percentage of correct' answers
+          print ' <td class=\'cell c0 actvity\' width=10% align="right">' . $sum . '/' . $total_students_class . '</td>' . "\n";  // 'Percentage of correct'
+          print ' <td class=\'cell c0 actvity\' width=10% align="right">' . $each_correct_answer->experiment . '</td>' . "\n";    // 'Total Attempts'
+
+          //Attention: final grade
+          print ' <td class=\'cell c0 actvity\' width=10% align="right">' . number_format($each_correct_answer->experiment / $total_at_least_one_submission[$ii], 1) . '</td>' . "\n"; // 'Average attempts'
+
           print '</tr>' . "\n";
-          } // foreach ($sum_correct_iassign as $iassign)
+          $ii++;
+          } // foreach ($sum_correct_iassign as $each_correct_answer)
         }
       print "</table>";
       print "<br><br>";
       print '<table id="outlinetable" class="generaltable boxaligncenter" cellpadding="5" width="100%">' . "\n";
-      print '<tr><th colspan=3 class="header c1">' . get_string('distribution_student', 'iassign') . '</th></tr>' . "\n";
+      print '<tr><th colspan=3 class="header c1">' . get_string('distribution_student', 'iassign') . '</th></tr>' . "\n";         // 'Distribution of hits per studant'
       print '<tr><td class=\'cell c0 actvity\' width=50%><strong>' . iassign_utils::remove_code_message($this->iassign->name) . '</strong></td>' . "\n";
-      print ' <td class=\'cell c0 actvity\' width=40%><strong>' . get_string('percentage_correct', 'iassign') . '</strong></td>';
+      print ' <td class=\'cell c0 actvity\' width=40%><strong>' . get_string('percentage_correct', 'iassign') . '</strong></td>'; // 'Percentage of correct'
       print ' <td class=\'cell c0 actvity\' width=10% align="right"><strong>' . get_string('sum_correct', 'iassign') . '</strong></td>';
       print '</tr>' . "\n";
       $sum_correct = 0;
       foreach ($sum_correct_student as $student) {
         $bar = "";
         $sum = $student->sum;
-        $percent = ($sum / $sum_iassign) * 100;
+        $percent = ($sum / $total_iassign_statement) * 100; //Attention: final grade
         $text = number_format($percent, 1) . '%';
         $sum_correct += $sum;
         if ($sum > 0) {
@@ -4172,39 +4483,45 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
           $bar .= iassign_icons::insert('hbar_blue_r');
           } // if ($sum > 0)
         print '<tr ><td class=\'cell c0 actvity\'width=50%>' . $student->name . '</td>' . "\n";
-        print '<td class=\'cell c0 actvity\' width=40%>' . $bar . '&nbsp;' . $text . '</td>' . "\n";
-        print '<td class=\'cell c0 actvity\' width=10% align="right">' . $sum . '/' . $sum_iassign . '</td>' . "\n";
+        print '<td class=\'cell c0 actvity\' width=40%>' . $bar . ' ' . $text . '</td>' . "\n";
+        print '<td class=\'cell c0 actvity\' width=10% align="right">' . $sum . '/' . $total_iassign_statement . '</td>' . "\n";
         print '</tr>' . "\n";
         } // foreach ($sum_correct_student as $student)
       print "</table>\n";
       print "<br><br>\n";
 
-      $var = 0;
+      $var1 = 0;
       $cv = 0;
       $dv = 0;
       $avg = 0;
       if ($sum_correct_student) {
-        $avg = $sum_correct / $sum_student;
+        $avg = $sum_correct / $total_students_class; //Attention: final grade
         if ($avg > 0) {
-          foreach ($sum_correct_student as $student)
-            $var += pow($student->sum - $avg, 2);
-
-          $var = $var / $sum_student;
-          $dv = sqrt($var);
-          $cv = ($dv / $avg) * 100;
+          foreach ($sum_correct_student as $student) {
+            $aux = $student->sum - $avg;
+            $var1 += $aux * $aux; // pow($student->sum - $avg, 2);
+            }
+          $var1 = $var1 / $total_students_class; //Attention: final grade
+          $dv = sqrt($var1); // population variation
+          $cv = ($dv / $avg) * 100; // population standart deviation //Attention: final grade
           }
         }
 
+      $msg_sum_activity = ' title="' . get_string('sum_activity_title', 'iassign') . '"'; // 'The number of exercises in this iAssign block of activities (NE)'
+      $msg_sum_student = ' title="' . get_string('sum_student_title', 'iassign') . '"'; // 'The number of students in this course/class (NS)'
+      $msg_mean_score = ' title="' . get_string('mean_score_title', 'iassign') . '"'; // 'The ration total number of students with correct answers divided by the number of students (M)'
+      $msg_standard_deviation = ' title="' . get_string('standard_deviation_title', 'iassign') . '"'; // 'Population variation (PV) - over NS'
+      $msg_coefficient_variation = ' title="' . get_string('coefficient_variation_title', 'iassign') . '"'; // 'Population standard deviation: square root of PV'
       print '<table id="outlinetable" class="generaltable boxaligncenter" cellpadding="5" width="100%">' . "\n";
       print '<tr><th colspan=5 class="header c1">' . get_string('statistics', 'iassign') . '</th></tr>' . "\n";
-      print '<tr><td class=\'cell c0 actvity\' width=20% align="center"><strong>' . get_string('sum_activity', 'iassign') . '</strong></td>' . "\n";
-      print ' <td class=\'cell c0 actvity\' width=20% align="center"><strong>' . get_string('sum_student', 'iassign') . '</strong></td>' . "\n";
-      print ' <td class=\'cell c0 actvity\' width=20% align="center"><strong>' . get_string('mean_score', 'iassign') . '</strong></td>' . "\n";
-      print ' <td class=\'cell c0 actvity\' width=20% align="center"><strong>' . get_string('standard_deviation', 'iassign') . '</strong></td>' . "\n";
-      print ' <td class=\'cell c0 actvity\' width=20% align="center"><strong>' . get_string('coefficient_variation', 'iassign') . '</strong></td></tr>' . "\n";
-      print '<tr><td class=\'cell c0 actvity\' width=20% align="center">' . $sum_iassign . '</td>' . "\n";
-      print ' <td class=\'cell c0 actvity\' width=20% align="center">' . $sum_student . '</td>' . "\n";
-      print ' <td class=\'cell c0 actvity\' width=20% align="center">' . number_format($avg, 1) . '</td>' . "\n";
+      print '<tr><td class=\'cell c0 actvity\' width=20% align="center"' . $msg_sum_activity . '><strong>' . get_string('sum_activity', 'iassign') . '</strong></td>' . "\n"; // 'Total activity'
+      print ' <td class=\'cell c0 actvity\' width=20% align="center"' . $msg_sum_student . '><strong>' . get_string('sum_student', 'iassign') . '</strong></td>' . "\n";  // 'Total students'
+      print ' <td class=\'cell c0 actvity\' width=20% align="center"' . $msg_mean_score . '><strong>' . get_string('mean_score', 'iassign') . '</strong></td>' . "\n"; // 'Mean scores'
+      print ' <td class=\'cell c0 actvity\' width=20% align="center"' . $msg_standard_deviation . '><strong>' . get_string('standard_deviation', 'iassign') . '</strong></td>' . "\n"; // 'Standard deviation'
+      print ' <td class=\'cell c0 actvity\' width=20% align="center"' . $msg_coefficient_variation . '><strong>' . get_string('coefficient_variation', 'iassign') . '</strong></td></tr>' . "\n"; // 'Coefficient of variation'
+      print '<tr><td class=\'cell c0 actvity\' width=20% align="center">' . $total_iassign_statement . '</td>' . "\n";
+      print ' <td class=\'cell c0 actvity\' width=20% align="center">' . $total_students_class . '</td>' . "\n";
+      print ' <td class=\'cell c0 actvity\' width=20% align="center">' . number_format($avg, 1) . '</td>' . "\n";  // 'Mean scores'
       print ' <td class=\'cell c0 actvity\' width=20% align="center">' . number_format($dv, 1) . '</td>' . "\n";
       print ' <td class=\'cell c0 actvity\' width=20% align="center">' . number_format($cv, 1) . '%</td></tr>' . "\n";
       print "</table>\n";
@@ -4221,16 +4538,16 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
 </STYLE>\n";
 
       print '<table border=1 width=100%>' . "\n";
-      print '<tr><td colspan=3 align="center"><strong>' . get_string('distribution_activity', 'iassign') . '</strong></td></tr>' . "\n";
+      print '<tr><td colspan=3 align="center"><strong>' . get_string('distribution_activity', 'iassign') . '</strong></td></tr>' . "\n"; // 'Distribution of hits per activity'
       print '<tr><td width=50%><strong>' . iassign_utils::remove_code_message($this->iassign->name) . '</strong></td>' . "\n";
-      print '<td width=40%><strong>' . get_string('percentage_correct', 'iassign') . '</strong></td>';
+      print '<td width=40%><strong>' . get_string('percentage_correct', 'iassign') . '</strong></td>';// 'Percentage of correct'
       print '<td width=10% align="right"><strong>' . get_string('sum_correct', 'iassign') . '</strong></td>';
       print '</tr>' . "\n";
       $sum_correct = 0;
-      foreach ($sum_correct_iassign as $iassign) {
+      foreach ($sum_correct_iassign as $each_correct_answer) {
         $bar = "";
-        $sum = $iassign->sum;
-        $percent = ($sum / $sum_student) * 100;
+        $sum = $each_correct_answer->sum;
+        $percent = ($sum / $total_students_class) * 100; //Attention: final grade
         $text = number_format($percent, 1) . '%';
         $sum_correct += $sum;
         if ($sum > 0) {
@@ -4238,24 +4555,24 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
                 $bar .= iassign_icons::insert('hbar_blue');
             $bar .= iassign_icons::insert('hbar_blue_r');
           } // if ($sum > 0)
-        print '<tr><td width=50%>' . $iassign->name . '</td>' . "\n";
-        print '<td width=40%>' . $bar . '&nbsp;' . $text . '</td>';
-        print '<td width=10% align="right">' . $sum . '/' . $sum_student . '</td>';
+        print '<tr><td width=50%>' . $each_correct_answer->name . '</td>' . "\n";
+        print '<td width=40%>' . $bar . ' ' . $text . '</td>';
+        print '<td width=10% align="right">' . $sum . '/' . $total_students_class . '</td>';
         print '</tr>' . "\n";
-        } // foreach ($sum_correct_iassign as $iassign)
+        } // foreach ($sum_correct_iassign as $each_correct_answer)
       print "</table>";
       print "<br><br>";
       print '<table border=1 class="boldtable" width=100%>' . "\n";
-      print '<tr><td colspan=3 align="center" ><strong>' . get_string('distribution_student', 'iassign') . '</strong></td></tr>' . "\n";
+      print '<tr><td colspan=3 align="center" ><strong>' . get_string('distribution_student', 'iassign') . '</strong></td></tr>' . "\n"; // 'Distribution of hits per studant'
       print '<tr><td width=50%><strong>' . iassign_utils::remove_code_message($this->iassign->name) . '</strong></td>' . "\n";
-      print '<td  width=40%><strong>' . get_string('percentage_correct', 'iassign') . '</strong></td>';
+      print '<td  width=40%><strong>' . get_string('percentage_correct', 'iassign') . '</strong></td>'; // 'Percentage of correct'
       print '<td  width=10% align="right"><strong>' . get_string('sum_correct', 'iassign') . '</strong></td>';
       print '</tr>' . "\n";
       $sum_correct = 0;
       foreach ($sum_correct_student as $student) {
         $bar = "";
         $sum = $student->sum;
-        $percent = ($sum / $sum_iassign) * 100;
+        $percent = ($sum / $total_iassign_statement) * 100; //Attention: final grade
         $text = number_format($percent, 1) . '%';
         $sum_correct += $sum;
         if ($sum > 0) {
@@ -4264,24 +4581,24 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
           $bar .= iassign_icons::insert('hbar_blue_r');
           } // if ($sum > 0)
         print "<tr><td width=50%>" . $student->name . "</td>\n";
-        print ' <td width=40%>' . $bar . '&nbsp;' . $text . '</td>' . "\n";
-        print ' <td width=10% align="right">' . $sum . '/' . $sum_iassign . '</td>' . "\n";
+        print ' <td width=40%>' . $bar . ' ' . $text . '</td>' . "\n";
+        print ' <td width=10% align="right">' . $sum . '/' . $total_iassign_statement . '</td>' . "\n";
         print '</tr>' . "\n";
         } // foreach ($sum_correct_student as $student)
       print "</table>\n";
       print "<br/><br/>\n";
 
-      $var = 0;
+      $var1 = 0;
       $cv = 0;
       $dv = 0;
       $avg = 0;
       if ($sum_correct_student) {
-        $avg = $sum_correct / $sum_student;
+        $avg = $sum_correct / $total_students_class; //Attention: final grade
         if ($avg > 0) {
           foreach ($sum_correct_student as $student)
-            $var += pow($student->sum - $avg, 2);
-          $var = $var / $sum_student;
-          $dv = sqrt($var);
+            $var1 += pow($student->sum - $avg, 2);
+          $var1 = $var1 / $total_students_class;
+          $dv = sqrt($var1);
           $cv = ($dv / $avg) * 100;
           }
         }
@@ -4293,31 +4610,32 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
       print '<td  width=20% align="center"><strong>' . get_string('mean_score', 'iassign') . '</strong></td>' . "\n";
       print '<td  width=20% align="center"><strong>' . get_string('standard_deviation', 'iassign') . '</strong></td>' . "\n";
       print '<td  width=20% align="center"><strong>' . get_string('coefficient_variation', 'iassign') . '</strong></td></tr>' . "\n";
-      print '<tr><td  width=20% align="center">' . $sum_iassign . '</td>' . "\n";
-      print '<td  width=20% align="center">' . $sum_student . '</td>' . "\n";
+      print '<tr><td  width=20% align="center">' . $total_iassign_statement . '</td>' . "\n";
+      print '<td  width=20% align="center">' . $total_students_class . '</td>' . "\n";
       print '<td  width=20% align="center">' . number_format($avg, 1) . '</td>' . "\n";
       print '<td  width=20% align="center">' . number_format($dv, 1) . '</td>' . "\n";
       print '<td  width=20% align="center">' . number_format($cv, 1) . '%</td></tr>' . "\n";
       print "</table>\n";
       } // if ($this->action != 'printstats')
     die();
-    }
+    } // function stats()
 
 
-  /// Display graphics of performance for students
+  /// Display a survey (an a graphic) of the student situation
+  //  The survey is to the current student
   function stats_students () {
     global $USER, $CFG, $DB, $OUTPUT;
     $id = $this->cm->id;
-    $iassign_statement_list = $DB->get_records_sql("SELECT * FROM {iassign_statement} s " .
-      " WHERE s.iassignid = '{$this->iassign->id}' AND s.type_iassign=3 ORDER BY s.position");
-
+    $sql_str = "SELECT * FROM {iassign_statement} s WHERE s.iassignid = '{$this->iassign->id}' AND s.type_iassign=3 ORDER BY s.position";
+    //D echo "<br/><br/><br/><br/><br/>locallib.php!stats_students(): this->iassign->id=" . $this->iassign->id . "<br/>" . $sql_str . "<br/>"; //exit;
+    $iassign_statement_list = $DB->get_records_sql($sql_str); // get all the iActivities in this block
     $title = get_string('results', 'iassign');
 
     $sum_correct = 0;
     $sum_incorrect = 0;
     $sum_post = 0;
     $sum_nopost = 0;
-    $sum_iassign = count($iassign_statement_list);
+    $sum_iassign_st = count($iassign_statement_list);
     $bar_nopost = "";
     $bar_correct = "";
     $bar_incorrect = "";
@@ -4326,7 +4644,7 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
     $text_correct = "";
     $text_incorrect = "";
 
-    foreach ($iassign_statement_list as $iassign_statement_activity_item) {
+    foreach ($iassign_statement_list as $iassign_statement_activity_item) { // get all the submissions to each iActivity considering the current user
       $iassign_submission = $DB->get_record("iassign_submission", array('iassign_statementid' => $iassign_statement_activity_item->id, 'userid' => $USER->id)); // data about student solution
       if ($iassign_submission) {
         if ($iassign_submission->status == 3)
@@ -4340,8 +4658,8 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
         } // if ($iassign_submission)
       } // foreach ($iassign_statement_list as $iassign_statement_activity_item)
 
-    if ($sum_iassign > 0) {
-      $percent_correct = ($sum_correct / $sum_iassign) * 100;
+    if ($sum_iassign_st > 0) {
+      $percent_correct = ($sum_correct / $sum_iassign_st) * 100; //Attention: final grade
       $text_correct = number_format($percent_correct, 1) . '%';
       }
 
@@ -4351,8 +4669,8 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
       $bar_correct .= iassign_icons::insert('hbar_green_r');
       } // if ($sum_correct > 0)
 
-    if ($sum_iassign > 0) {
-      $percent_incorrect = ($sum_incorrect / $sum_iassign) * 100;
+    if ($sum_iassign_st > 0) {
+      $percent_incorrect = ($sum_incorrect / $sum_iassign_st) * 100;
       $text_incorrect = number_format($percent_incorrect, 1) . '%';
       }
 
@@ -4362,8 +4680,8 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
       $bar_incorrect .= iassign_icons::insert('hbar_red_r');
       } // if ($sum_incorrect > 0)
 
-    if ($sum_iassign > 0) {
-      $percent_post = ($sum_post / $sum_iassign) * 100;
+    if ($sum_iassign_st > 0) {
+      $percent_post = ($sum_post / $sum_iassign_st) * 100;
       $text_post = number_format($percent_post, 1) . '%';
       }
     if ($sum_post > 0) {
@@ -4372,8 +4690,8 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
       $bar_post .= iassign_icons::insert('hbar_blue_r');
       } // if ($sum_post > 0)
 
-    if ($sum_iassign > 0) {
-      $percent_nopost = ($sum_nopost / $sum_iassign) * 100;
+    if ($sum_iassign_st > 0) {
+      $percent_nopost = ($sum_nopost / $sum_iassign_st) * 100;
       $text_nopost = number_format($percent_nopost, 1) . '%';
       }
     if ($sum_nopost > 0) {
@@ -4384,9 +4702,7 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
 
     print $OUTPUT->header();
 
-    $this->print_main_menu();
-
-    //2021/12 $link_return = "&nbsp;<a href='" . $this->return . "'>" . iassign_icons::insert('home') . get_string('activities_page', 'iassign') . "</a>";
+    //2021/12 $link_return = " <a href='" . $this->return . "'>" . iassign_icons::insert('home') . get_string('activities_page', 'iassign') . "</a>";
     //2021/12 print '<table width=100%><tr>';
     //2021/12 print '<td align="right">' . $link_return . '</td>' . "\n";
     //2021/12 print '</td></tr></table>' . "\n";
@@ -4400,22 +4716,22 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
     print iassign_utils::remove_code_message($this->iassign->name) . '</th></tr>' . "\n";
 
     print '<tr ><td class=\'cell c0 actvity\'width=50%>' . get_string('correct', 'iassign') . '</td>' . "\n";
-    print '<td class=\'cell c0 actvity\' width=40%>' . $bar_correct . '&nbsp;' . $text_correct . '</td>';
-    print '<td class=\'cell c0 actvity\' width=10% align="right">' . $sum_correct . '/' . $sum_iassign . '</td>';
+    print '<td class=\'cell c0 actvity\' width=40%>' . $bar_correct . ' ' . $text_correct . '</td>';
+    print '<td class=\'cell c0 actvity\' width=10% align="right">' . $sum_correct . '/' . $sum_iassign_st . '</td>';
     print '</tr>' . "\n";
     print '<tr ><td class=\'cell c0 actvity\'width=50%>' . get_string('incorrect', 'iassign') . '</td>' . "\n";
-    print '<td class=\'cell c0 actvity\' width=40%>' . $bar_incorrect . '&nbsp;' . $text_incorrect . '</td>';
-    print '<td class=\'cell c0 actvity\' width=10% align="right">' . $sum_incorrect . '/' . $sum_iassign . '</td>';
+    print '<td class=\'cell c0 actvity\' width=40%>' . $bar_incorrect . ' ' . $text_incorrect . '</td>';
+    print '<td class=\'cell c0 actvity\' width=10% align="right">' . $sum_incorrect . '/' . $sum_iassign_st . '</td>';
     print '</tr>' . "\n";
     if ($sum_post) {
       print '<tr ><td class=\'cell c0 actvity\'width=50%>' . get_string('post', 'iassign') . '</td>' . "\n";
-      print '<td class=\'cell c0 actvity\' width=40%>' . $bar_post . '&nbsp;' . $text_post . '</td>';
-      print '<td class=\'cell c0 actvity\' width=10% align="right">' . $sum_post . '/' . $sum_iassign . '</td>';
+      print '<td class=\'cell c0 actvity\' width=40%>' . $bar_post . ' ' . $text_post . '</td>';
+      print '<td class=\'cell c0 actvity\' width=10% align="right">' . $sum_post . '/' . $sum_iassign_st . '</td>';
       print '</tr>' . "\n";
       } // if ($sum_post)
     print '<tr ><td class=\'cell c0 actvity\'width=50%>' . get_string('not_post', 'iassign') . '</td>' . "\n";
-    print '<td class=\'cell c0 actvity\' width=40%>' . $bar_nopost . '&nbsp;' . $text_nopost . '</td>';
-    print '<td class=\'cell c0 actvity\' width=10% align="right">' . $sum_nopost . '/' . $sum_iassign . '</td>';
+    print '<td class=\'cell c0 actvity\' width=40%>' . $bar_nopost . ' ' . $text_nopost . '</td>';
+    print '<td class=\'cell c0 actvity\' width=10% align="right">' . $sum_nopost . '/' . $sum_iassign_st . '</td>';
     print '</tr>' . "\n";
     print "</table>";
     print "<br><br>";
@@ -4448,7 +4764,7 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
     print '<tr><td class=\'cell c0 actvity\' width=50%><strong>' . get_string('total', 'iassign') . '</strong></td>' . "\n";
     print '<td class=\'cell c0 actvity\' width=25% align=right><strong>' . $sum_grade_student . '</strong></td>' . "\n";
     print '<td class=\'cell c0 actvity\' width=25% align=right><strong>' . $sum_grade . '</strong></tr>' . "\n";
-    print '<tr><td class=\'cell c0 actvity\' width=25% align=left><strong>' . get_string('percentage_correct', 'iassign') . '</strong></td>' . "\n";
+    print '<tr><td class=\'cell c0 actvity\' width=25% align=left><strong>' . get_string('percentage_correct', 'iassign') . '</strong></td>' . "\n"; // 'Percentage of correct'
     print '<td colspan=2 class=\'cell c0 actvity\' align=right><strong>' . number_format($avg, 1) . '%</strong></tr>' . "\n";
     print "</table>";
 
@@ -4459,9 +4775,7 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
 
   function get_total_notifications () {
     global $DB, $USER, $COURSE;
-
     $total_messages = 0;
-
     if (has_capability('mod/iassign:editiassign', $this->context, $USER->id)) {
       $params = array('userid' => $USER->id, 'course' => $COURSE->id, 'receiver' => '1');
       $total_messages = $DB->get_record_sql("SELECT COUNT(*) AS total FROM {iassign_submission_comment} AS c, {iassign_submission} AS s, {iassign_statement} AS st, {iassign} AS ias "
@@ -4469,21 +4783,22 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
       }
     else {
       $params = array('userid' => $USER->id, 'course' => $COURSE->id, 'receiver' => '2');
+
       $total_messages = $DB->get_record_sql("SELECT COUNT(*) AS total FROM {iassign_submission_comment} AS c, {iassign_submission} AS s, {iassign_statement} AS st, {iassign} AS ias "
         . " WHERE c.return_status=0 AND c.receiver=:receiver AND c.iassign_submissionid=s.id AND s.userid=:userid AND s.iassign_statementid=st.id AND st.iassignid=ias.id AND ias.course=:course", $params);
+
       }
     return $total_messages->total;
     }
 
+
   function get_iassign_statement_messages () {
     global $DB, $USER, $COURSE;
-
     if (has_capability('mod/iassign:editiassign', $this->context, $USER->id)) {
       $params = array('userid' => $USER->id, 'course' => $COURSE->id, 'receiver' => '1');
       $totais = array();
       $messages = $DB->get_records_sql("SELECT c.id AS commentid, st.id AS stid, s.userid AS user, ias.id AS iasid, s.id AS subid, st.name AS stname, ias.name AS iasname FROM {iassign_submission_comment} AS c, {iassign_submission} AS s, {iassign_statement} AS st, {iassign} AS ias "
         . " WHERE c.return_status=0 AND c.receiver=:receiver AND c.iassign_submissionid=s.id AND s.iassign_statementid=st.id AND st.iassignid=ias.id AND ias.course=:course", $params);
-
       foreach($messages as $item) {
         if (isset($totais[$item->subid])) {
           $totais[$item->subid]->total++;
@@ -4499,11 +4814,9 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
     else {
       $params = array('userid' => $USER->id, 'course' => $COURSE->id, 'receiver' => '2');
       $totais = array();
-
       $messages = $DB->get_records_sql("SELECT c.id as commentid, s.id AS subid, st.id AS stid, ias.id AS iasid, s.userid AS userid, st.name AS stname, ias.name AS iasname FROM {iassign_submission_comment} AS c, {iassign_submission} AS s, {iassign_statement} AS st, {iassign} AS ias "
         . " WHERE c.return_status=0 AND c.receiver=:receiver AND c.iassign_submissionid=s.id AND s.userid=:userid AND s.iassign_statementid=st.id AND st.iassignid=ias.id AND ias.course=:course", $params);
-
-      foreach($messages as $item) {
+      foreach ($messages as $item) {
         if (isset($totais[$item->subid])) {
           $totais[$item->subid]->total++;
           }
@@ -4517,98 +4830,83 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
       }
     }
 
+
+  // It shows to the teacher all iAssign notifications (all new students' comments)
   function view_notifications_teachers () {
     global $OUTPUT, $USER, $DB;
 
     $messages = $this->get_iassign_statement_messages();
-
     print '<table class="table table-hover ml-4 mb-4 w-75 mt-3" style="border-bottom: 1px solid #dee2e6;">';
 
-    // 1º. listar as mensagens recebidas no bloco atual:
+    // 1. list all messages received in the current block:
     $actual_block = $this->iassign->id;
     $id = $this->cm->id;
     $total_include = 0;
-
     $activities_actual_block = array();
-
-    if ($messages)
+    if ($messages) {
       foreach ($messages as $item)
         if ($item->iasid == $actual_block)
           if (!in_array($item->stid, $activities_actual_block))
             array_push($activities_actual_block, $item->stid);
-
-    if ($activities_actual_block)
+      }
+    if ($activities_actual_block) {
       foreach ($activities_actual_block as $activity_id) {
         $printed = false;
-
         foreach ($messages as $item) {
           if ($item->stid == $activity_id) {
             if (!$printed) {
               $student_url = "view.php?id=$id&userid_iassign=$USER->id&action=view&iassign_current=$item->stid";
               $link_student = "<a href='$student_url'>" . $item->stname . "</a>";
               print '<tr><td style="white-space: nowrap; width: 1%; padding-right: 2rem;" class="align-middle">' . $link_student . '';
-
               print '<table class="table table-hover ml-4 mb-4 w-75 mt-3" style="border-bottom: 1px solid #dee2e6;">';
               $printed = true;
             }
-
             $submission_url = "view.php?id=$id&userid_iassign=$item->user&action=viewsubmission&iassign_current=$item->stid";
 
             $user = $DB->get_record('user', array('id' => $item->user));
 
             $label = $item->total > 1 ? get_string('comment_unread', 'iassign') : get_string('comment_unread_one', 'iassign');
-
-            print '<tr><td style="white-space: nowrap; width: 1%; padding-right: 2rem;" class="align-middle"><i class="fa fa-user" aria-hidden="true"></i> '
-              . $user->firstname . ' ' . $user->lastname . ' </td>'.
-              '<td class="align-middle"> <a href="'.$submission_url.'#comments"><span class="badge bg-danger" style="color:white; font-size: .9em;"><i class="fa fa-envelope" aria-hidden="true"></i> ' . $label . ' <span class="badge rounded-pill bg-light text-dark" style="font-size: .8em;">'.$item->total.'</span> </span></a></td>'
-              .'</tr>';
-           
+            print '<tr><td style="white-space: nowrap; width: 1%; padding-right: 2rem;" class="align-middle"><i class="fa fa-user" aria-hidden="true"></i> ' . $user->firstname . ' '
+              . $user->lastname . ' </td> <td class="align-middle"> <a href="' . $submission_url . '#comments"><span class="badge bg-danger" style="color:white; font-size: .9em;">'
+              . '<i class="fa fa-envelope" aria-hidden="true"></i> ' . $label . ' <span class="badge rounded-pill bg-light text-dark" style="font-size: .8em;">'.$item->total.'</span></span></a></td>'
+              . "</tr>\n";
             $total_include++;
-           
+            }
           }
+        print "</td></tr></table>\n";
         }
-        print '</td></tr></table>';
       }
-
-    print '</table>';
-
+    print "</table>\n";
     if (count($activities_actual_block) == 0) {
-      print '<h6 class="ml-5">'.get_string('empty_new_messages_block', 'iassign').'</h6>';
-      print '<hr class="my-4">';
-    }
-   
+      print '<h6 class="ml-5">' . get_string('empty_new_messages_block', 'iassign') . "</h6>\n";
+      print '<hr class="my-4">' . "\n";
+      }
     if ($messages && $total_include == count($messages)) {
       print $OUTPUT->footer();
       return;
-    }
-
-    print '<h4 class="mt-4 mb-3 ml-2"><i class="fa fa-comments-o" aria-hidden="true"></i> '.get_string('new_messages_other_blocks', 'iassign').'</h4>';
-
+      }
+    print '<h4 class="mt-4 mb-3 ml-2"><i class="fa fa-comments-o" aria-hidden="true"></i> ' . get_string('new_messages_other_blocks', 'iassign') . "</h4>\n";
     $iassign_ids = array();
-    if ($messages)
+    if ($messages) {
       foreach ($messages as $item)
         if (!in_array($item->iasid, $iassign_ids) && $item->iasid != $actual_block)
           array_push($iassign_ids, $item->iasid);
-   
+      }
     foreach ($iassign_ids as $id_iassign) {
       $printed = false;
-
       $activities_in_block = array();
-
-      foreach ($messages as $subitem)
-          if ($subitem->iasid == $id_iassign)
-            if (!in_array($item->stid, $activities_in_block))
-              array_push($activities_in_block, $item->stid);
-
+      foreach ($messages as $subitem) {
+        if ($subitem->iasid == $id_iassign)
+          if (!in_array($item->stid, $activities_in_block))
+            array_push($activities_in_block, $item->stid);
+        }
       foreach ($messages as $item) {
         if ($item->iasid == $id_iassign) {
           if (!$printed) {
             $printed = true;
-            print '<i class="fa fa-th-large ml-4 mb-3 mt-2" aria-hidden="true"></i> ' . $item->iasname . '<br>';
-
-            print '<table class="table table-hover ml-5 w-75" style="border-bottom: 1px solid #dee2e6;">';
-          }
-
+            print '<i class="fa fa-th-large ml-4 mb-3 mt-2" aria-hidden="true"></i> ' . $item->iasname . "<br>\n";
+            print '<table class="table table-hover ml-5 w-75" style="border-bottom: 1px solid #dee2e6;">' . "\n";
+            }
           foreach ($activities_in_block as $id_activity) {
             $print = false;
             foreach ($messages as $subitem) {
@@ -4617,11 +4915,9 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
                   $student_url = "view.php?id=$id&userid_iassign=$USER->id&action=view&iassign_current=$subitem->stid";
                   $link_student = "<a href='$student_url'>" . $subitem->stname . "</a>";
                   print '<tr><td style="white-space: nowrap; width: 1%; padding-right: 2rem;" class="align-middle">' . $link_student . '';
-
                   print '<table class="table table-hover ml-4 mb-4 w-75 mt-3" style="border-bottom: 1px solid #dee2e6;">';
                   $print = true;
-                }
-
+                  }
                 foreach ($messages as $comment_student) {
                   if ($comment_student->stid == $id_activity) {
                     $submission_url = "view.php?id=$id&userid_iassign=$comment_student->user&action=viewsubmission&iassign_current=$comment_student->stid";
@@ -4629,130 +4925,107 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
                     $user = $DB->get_record('user', array('id' => $comment_student->user));
 
                     $label = $comment_student->total > 1 ? get_string('comment_unread', 'iassign') : get_string('comment_unread_one', 'iassign');
-
-                    print '<tr><td style="white-space: nowrap; width: 1%; padding-right: 2rem;" class="align-middle"><i class="fa fa-user" aria-hidden="true"></i> '
-                      . $user->firstname . ' ' . $user->lastname . ' </td>'.
-                      '<td class="align-middle"> <a href="'.$submission_url.'#comments"><span class="badge bg-danger" style="color:white; font-size: .9em;"><i class="fa fa-envelope" aria-hidden="true"></i> ' . $label . ' <span class="badge rounded-pill bg-light text-dark" style="font-size: .8em;">'.$comment_student->total.'</span> </span></a></td>'
-                      .'</tr>';
+                    print '<tr><td style="white-space: nowrap; width: 1%; padding-right: 2rem;" class="align-middle"><i class="fa fa-user" aria-hidden="true"></i> ' . $user->firstname . ' ' . $user->lastname . ' </td>'
+                      . '<td class="align-middle"> <a href="' . $submission_url . '#comments"><span class="badge bg-danger" style="color:white; font-size: .9em;"><i class="fa fa-envelope" aria-hidden="true"></i> '
+                      . $label . ' <span class="badge rounded-pill bg-light text-dark" style="font-size: .8em;">'.$comment_student->total.'</span> </span></a></td>' . "</tr>\n";
+                    }
                   }
-                }
-
                 break;
+                }
               }
-            }
-          }
-
+            } // foreach ($activities_in_block as $id_activity)
           print '</table></td></tr></table>';
-
           break;
-        }
-      }
-    }
+          } // if ($item->iasid == $id_iassign)
+        } // foreach ($messages as $item)
+      } // foreach ($iassign_ids as $id_iassign)
 
     print $OUTPUT->footer();
-  }
+    } // function view_notifications_teachers()
 
+
+  // Teachers' page with notifications (student messagens associated to each {iassign_statement})
   function view_notifications () {
     global $OUTPUT, $USER;
-   
+
     print $OUTPUT->header();
-
     $this->print_main_menu();
-
-    print '<h4 class="mt-4 ml-2"><i class="fa fa-comments-o" aria-hidden="true"></i> '.get_string('new_messages', 'iassign').'</h4>';
-
+    print '<h4 class="mt-4 ml-2"><i class="fa fa-comments-o" aria-hidden="true"></i> ' . get_string('new_messages', 'iassign') . "</h4>\n";
     if ($this->get_total_notifications() == 0) {
-      print '<h6 class="mt-3 ml-5">'.get_string('empty_new_messages', 'iassign').'</h6>';
-      print '<hr class="my-4">';
+      print '<h6 class="mt-3 ml-5">' . get_string('empty_new_messages', 'iassign') . "</h6>\n";
+      print '<hr class="my-4" />';
       print $OUTPUT->footer();
       return;
-    }
-
+      }
     if (has_capability('mod/iassign:editiassign', $this->context, $USER->id)) {
       $this->view_notifications_teachers();
       return;
-    }
-
+      }
     $messages = $this->get_iassign_statement_messages();
+    print '<table class="table table-hover ml-4 mb-4 w-75 mt-3" style="border-bottom: 1px solid #dee2e6;">' . "\n";
 
-    print '<table class="table table-hover ml-4 mb-4 w-75 mt-3" style="border-bottom: 1px solid #dee2e6;">';
-
-    // 1º. listar as mensagens recebidas no bloco atual:
+    // 1. list all messages received in the current block:
     $actual_block = $this->iassign->id;
     $id = $this->cm->id;
     $total_include = 0;
-
     if ($messages)
       foreach ($messages as $item) {
         if ($item->iasid == $actual_block) {
-
-          $student_url = "view.php?id=$id&userid_iassign=$USER->id&action=view&iassign_current=$item->stid#comments";
-
+          $student_url = "view.php?id=" . $id . "&userid_iassign=" . $USER->id . "&action=view&iassign_current=" . $item->stid . "#comments";
           $link_student = "<a href='$student_url'>" . $item->stname . "</a>";
-         
           $label = $item->total > 1 ? get_string('comment_unread', 'iassign') : get_string('comment_unread_one', 'iassign');
-
           print '<tr><td style="white-space: nowrap; width: 1%; padding-right: 2rem;" class="align-middle">' . $link_student . '</td><td class="align-middle"> <a href="'.$student_url.'"><span class="badge bg-danger" style="color:white; font-size: .9em;"><i class="fa fa-envelope" aria-hidden="true"></i> ' . $label . ' <span class="badge rounded-pill bg-light text-dark" style="font-size: .8em;">'.$item->total.'</span> </span></a></td></tr>';
-
           $total_include++;
+          }
         }
-      }
-    print '</table>';
-
+    print "</table>\n";
     if ($total_include == 0) {
-      print '<h6 class="ml-5">'.get_string('empty_new_messages_block', 'iassign').'</h6>';
+      print '<h6 class="ml-5">'.get_string('empty_new_messages_block', 'iassign') . "</h6>\n";
       print '<hr class="my-4">';
-    }
-   
+      }
     if ($messages && $total_include == count($messages)) {
       print $OUTPUT->footer();
       return;
-    }
-
-
+      }
     print '<h4 class="mt-4 mb-3 ml-2"><i class="fa fa-comments-o" aria-hidden="true"></i> '.get_string('new_messages_other_blocks', 'iassign').'</h4>';
-   
-    // 2º. listar as mensagens recebidas nos demais blocos do curso:
+
+    // 2. List all the messages received from another blocks:
     $iassign_ids = array();
-    if ($messages)
+    if ($messages) {
       foreach ($messages as $item)
         if (!in_array($item->iasid, $iassign_ids) && $item->iasid != $actual_block)
           array_push($iassign_ids, $item->iasid);
-
+      }
     foreach ($iassign_ids as $id_iassign) {
       $printed = false;
-
       foreach ($messages as $item) {
         if ($item->iasid == $id_iassign) {
           if (!$printed) {
             $printed = true;
-            print '<i class="fa fa-th-large ml-4 mb-3 mt-2" aria-hidden="true"></i> ' . $item->iasname . '<br>';
-
+            print '<i class="fa fa-th-large ml-4 mb-3 mt-2" aria-hidden="true"></i> ' . $item->iasname . "<br>\n";
             print '<table class="table table-hover ml-5 w-75" style="border-bottom: 1px solid #dee2e6;">';
-          }
-         
-          $student_url = "view.php?id=$id&userid_iassign=$USER->id&action=view&iassign_current=$item->stid#comments";
-
+            }
+          $student_url = "view.php?id=" . $id . "&userid_iassign=" . $USER->id . "&action=view&iassign_current=" . $item->stid . "#comments";
           $link_student = "<a href='$student_url'>" . $item->stname . "</a>";
-       
           $label = $item->total > 1 ? get_string('comment_unread', 'iassign') : get_string('comment_unread_one', 'iassign');
-
-          print '<tr><td style="white-space: nowrap; width: 1%; padding-right: 2rem;" class="align-middle">' . $link_student . '</td><td class="align-middle"> <a href="'.$student_url.'"><span class="badge bg-danger" style="color:white; font-size: .9em;"><i class="fa fa-envelope" aria-hidden="true"></i> ' . $label . ' <span class="badge rounded-pill bg-light text-dark" style="font-size: .8em;">'.$item->total.'</span> </span></a> </td></tr>';
+          print '<tr><td style="white-space: nowrap; width: 1%; padding-right: 2rem;" class="align-middle">' . $link_student . '</td><td class="align-middle">' .
+            '<a href="' . $student_url . '"><span class="badge bg-danger" style="color:white; font-size: .9em;"><i class="fa fa-envelope" aria-hidden="true"></i> ' . $label .
+            ' <span class="badge rounded-pill bg-light text-dark" style="font-size: .8em;">' . $item->total . "</span></span></a> </td></tr>\n";
+          }
         }
+      print "</table>\n";
       }
-
-      print '</table>';
-    }
-
     print $OUTPUT->footer();
+    } // function view_notifications()
 
-  }
 
+  // Print the first line with options to teachers' report (of one iAssign block {iassign}): report='Reports' | home='Home'
+  // Options: activities_page ; help_ilm  ; report  ; results ; auto_evaluate_name_config ; notifications ; add_iassign
+  //          Activities Page | About iLM | Reports | Results | Auto reevaluation         | Notifications | Add activity
   function print_main_menu () {
     global $USER;
 
     $id = $this->cm->id;
-
     $actual_action = optional_param('action', '', PARAM_TEXT);
    
     $url_help = new moodle_url('/mod/iassign/settings_ilm.php', array('action' => 'list', 'ilm_id' => 1));
@@ -4766,58 +5039,52 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
     $url_all_submissions = new moodle_url('/mod/iassign/view.php', array('id' => $id, 'action' => 'all_submissions', 'iassignid' => $this->iassign->id));
     $url_import_activity = new moodle_url('/mod/iassign/view.php', array('id' => $id, 'action' => 'import_activity', 'iassignid' => $this->iassign->id));
 
-    print '<div class="btn-group" role="group" aria-label="">';
-
-    print '<a href="' . $url_home . '" class="btn btn-outline-primary ' . ($actual_action == '' ? 'active' : '') . '">' . "\n";
-    print '   <i class="fa fa-home" aria-hidden="true"></i> ' . get_string('activities_page', 'iassign') . "</a>\n";
+    print '<div class="btn-group" role="group" aria-label="">' . "\n";
+    print '<a href="' . $url_home . '" class="btn btn-outline-primary ' . ($actual_action == '' ? 'active' : '') . '" title="' . get_string('activities_page_help', 'iassign') . '">' . "\n";
+    print ' <i class="fa fa-home" aria-hidden="true"></i> ' . get_string('activities_page', 'iassign') . "</a>\n"; 
 
     if (has_capability('mod/iassign:viewiassignall', $this->context, $USER->id)) {
       // could be "has_capability('mod/iassign:viewiassignall', $this->context, $USER->id)"
       // Has capability to see "report": teacher or up
-      print '<a href="'.$url_help.'" class="btn btn-outline-primary"><i class="fa fa-question-circle" aria-hidden="true"></i> '.get_string('help_ilm', 'iassign').'</a>';
+      // Menu items: "Activities Page", "About iLM", "Reports", "Results", "", "Auto reevaluation", "Notifications", "Add activity", "\/" (import activity)
+      print '<a href="' . $url_help . '" class="btn btn-outline-primary" title="' . get_string('help_ilm_help', 'iassign') . '">' .
+        '<i class="fa fa-question-circle" aria-hidden="true"></i> ' . get_string('help_ilm', 'iassign') . "</a>\n" . // Menu: About iLM
+        '<div class="btn-group">'. "\n";
+      print '<a href="' . $url_report . '" class="btn btn-outline-primary '. ($actual_action == 'report' || $actual_action == 'stats' || $actual_action == 'all_submissions' ? 'active' : '') .
+        ' dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" title="' . get_string('report_menu_help', 'iassign') . '">' . "\n" .
+        '<i class="fa fa-bar-chart" aria-hidden="true"></i> ' . get_string('report', 'iassign') . "</a>\n"; // Menu: Report | with sub-menus: Home ; Graphics ; Manage all iLM
+      print ' <div class="dropdown-menu"> ' . "\n";
+        print '<a href="' . $url_report . '" class=" '. ($actual_action == 'report' ? 'active' : '') . ' dropdown-item" title="' . get_string('report_help', 'iassign') . '">'.
+          '<i class="fa fa-bar-chart" aria-hidden="true"></i> ' . get_string('home', 'iassign') . '</a>' . "\n" . '  <div class="dropdown-divider"></div>' . "\n"; // Sub-menu: Home (list all)
+        print '<a href="' . $url_sub_stats . '" class="dropdown-item ' . ($actual_action == 'stats' ? 'active' : '') . '" title="' . get_string('graphic_help', 'iassign') . '">'.
+          '<i class="fa fa-pie-chart" aria-hidden="true"></i> ' . get_string('graphic', 'iassign') . "</a>\n" . // Sub-menu: Graphics
+          '    <div class="dropdown-divider"></div>' . "\n";
+        print '<a href="' . $url_all_submissions . '" class="dropdown-item ' . ($actual_action == 'all_submissions' ? 'active' : '') . '" title="' . get_string('all_submissions_manager_help', 'iassign') . '">' .
+          '<i class="fa fa-files-o" aria-hidden="true"></i> ' . get_string('all_submissions_manager', 'iassign') . " </a>" .
+          "</div><!-- div btn-group -->\n"; // Sub-menu: Manage all submissions
+      print '<a href="' . $url_stats . '" class="btn btn-outline-primary ' . ($actual_action == 'stats_student' ? 'active' : '') . '" title="' . get_string('results_help', 'iassign') . '">'.
+        '<i class="fa fa-list" aria-hidden="true"></i> ' . get_string('results', 'iassign') . "</a>\n"; // Menu: Results
+      print '<a href="' . $url_auto_evaluate . '" class="btn btn-outline-primary ' . ($actual_action == 'auto_evaluate' ? 'active' : '') . '" title="' . get_string('auto_evaluate_name_config_help', 'iassign') . 
+        '"> <i class="fa fa-check-square-o" aria-hidden="true"></i> ' . get_string('auto_evaluate_name_config', 'iassign') . "</a>\n"; // Menu: Auto reevaluation
+      }
 
-      print '<div class="btn-group"><div class="btn-group">
-              <a href="'.$url_report.'" class="btn btn-outline-primary '.($actual_action == 'report' || $actual_action == 'stats' || $actual_action == 'all_submissions' ? 'active' : '').' dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-              <i class="fa fa-bar-chart" aria-hidden="true"></i> '.get_string('report', 'iassign').'</a>
-              <div class="dropdown-menu">
-                <a href="'.$url_report.'" class=" '.($actual_action == 'report' ? 'active' : ''). ' dropdown-item"><i class="fa fa-bar-chart" aria-hidden="true"></i> '.get_string('home', 'iassign').'</a>
-                <div class="dropdown-divider"></div>
-                <a href="'.$url_sub_stats.'" class="dropdown-item '.($actual_action == 'stats' ? 'active' : '').'"><i class="fa fa-pie-chart" aria-hidden="true"></i> '.get_string('graphic', 'iassign') .'</a>
-                <div class="dropdown-divider"></div>
-                <a href="'.$url_all_submissions.'" class="dropdown-item '.($actual_action == 'all_submissions' ? 'active' : '').'"><i class="fa fa-files-o" aria-hidden="true"></i> '.get_string('all_submissions_manager', 'iassign') .'</a>
-              </div>
-            </div>
-        '; // "
-
-      print '<a href="' . $url_stats . '" class="btn btn-outline-primary ' . ($actual_action == 'stats_student' ? 'active' : '') . '"><i class="fa fa-list" aria-hidden="true"></i> ' . get_string('results', 'iassign') . '</a>';
-
-      print '<a href="' . $url_auto_evaluate . '" class="btn btn-outline-primary ' . ($actual_action == 'auto_evaluate' ? 'active' : '') . '"><i class="fa fa-check-square-o" aria-hidden="true"></i> ' . get_string('auto_evaluate_name_config', 'iassign') . '</a>';
-     
-      } // if (has_capability('mod/iassign:viewiassignall', $this->context, $USER->id))
-   
     $notifications = $this->get_total_notifications();
-
-    print '<a href="' . $url_notifications . '" class="btn btn-outline-primary ' . ($actual_action == 'notifications' ? 'active' : '') . '">' . "\n"; // '
-    print '     <i class="fa fa-bell" aria-hidden="true"></i> ' . get_string('notifications', 'iassign');
+    print '<a href="' . $url_notifications . '" class="btn btn-outline-primary ' . ($actual_action == 'notifications' ? 'active' : '') . '"  title="' . get_string('notifications_help', 'iassign') . '">' . "\n";
+    print '   <i class="fa fa-bell" aria-hidden="true"></i> ' . get_string('notifications', 'iassign'); // Notifications
 
     if ($notifications > 0)
-      print ' <span class="badge bg-danger rounded-pill" style="color: white; font-size: .9rem;">'.$notifications.'</span>';
-   
+      print ' <span class="badge bg-danger rounded-pill" style="color: white; font-size: .9rem;">' . $notifications . "</span>\n";
     print '</a></div><div class="btn-group">';
 
     if (has_capability('mod/iassign:editiassign', $this->context, $USER->id)) {
       print '<a href="' . $url_add . '" class="btn btn-success"><i class="fa fa-plus" aria-hidden="true"></i> ' . get_string('add_iassign', 'iassign') . "</a>\n";
-
-      print '
-      <button type="button" class="btn btn-success dropdown-toggle dropdown-toggle-split" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-      </button>
-      <div class="dropdown-menu">
-        <a class="dropdown-item" href="' . $url_import_activity . '">' . get_string('import_activity', 'iassign') . '</a>
-      </div>'; // "
+      print ' <button type="button" class="btn btn-success dropdown-toggle dropdown-toggle-split" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"> '.
+        ' </button> <div class="dropdown-menu"> <a class="dropdown-item" href="' . $url_import_activity . '">' . get_string('import_activity', 'iassign') .
+        " </a></div>\n";
       } // if (has_capability('mod/iassign:editiassign', $this->context, $USER->id))
 
     print '</div></div>' . "\n";
-    }
+    } // function print_main_menu()
 
 
   /// Display page of iAssign's block of activities
@@ -4825,7 +5092,7 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
     global $USER, $CFG, $COURSE, $DB, $OUTPUT;
     $id = $this->cm->id;
 
-    $iassign_list = $DB->get_records_list('iassign_statement', 'iassignid', array('iassignid' => $this->iassign->id), 'position ASC');
+    $iassign_statement_list = $DB->get_records_list('iassign_statement', 'iassignid', array('iassignid' => $this->iassign->id), 'position ASC');
 
     $notice = optional_param('notice', '', PARAM_TEXT);
     if (strpos($notice, 'error'))
@@ -4837,12 +5104,13 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
 
     print $OUTPUT->box_start();
 
+    // Put the "Enable editing" or "Disable editing" button - if teacher on
     if (has_capability('mod/iassign:editiassign', $this->context, $USER->id)) {
       print '<div class="border float-right">' . "\n";
-      if ($iassign_list) {
+      if ($iassign_statement_list) {
         // $USER->iassignEdit == 0 view 'Turn editing off'
         // $USER->iassignEdit == 1 view 'Turn editing on'
-        if (!isset($USER->iassignEdit))
+        if (!isset($USER->iassignEdit)) // To be used by "./mod/iassign/ilm_handers/*.php"
           $USER->iassignEdit = 0;
 
         if ($USER->iassignEdit == 0) {
@@ -4854,10 +5122,10 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
           $botton = 0;
           }
         $editPost = "" . $CFG->wwwroot . "/mod/iassign/view.php?id=" . $id . "&botton=" . $botton;
-        print "\n<form name='formEditPost' id='formEditPost' method='post' action='$editPost' enctype='multipart/form-data'>\n";
+        print "\n<form name='formEditPost' id='formEditPost' method='post' action='" . $editPost . "' enctype='multipart/form-data'>\n";
         print " <input class='btn btn-primary' type=submit value='" . $bottonEdit_message . "'/>\n";
         print "</form>\n";
-        } // if ($iassign_list)
+        } // if ($iassign_statement_list)
       print "</div>\n";
       }
 
@@ -4875,31 +5143,32 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
     $iassign_array_general = array();
     $i_general = 0;
 
-    if ($iassign_list) {
+    if ($iassign_statement_list) { // This iAssign block has activities
 
       if ($this->iassign->activity_group == 0) {
-        foreach ($iassign_list as $iassign) {
-          $iassign_array_general[$i_general] = $iassign;
+        foreach ($iassign_statement_list as $one_iassign) {
+          $iassign_array_general[$i_general] = $one_iassign;
           $i_general++;
           }
         } // if ($this->iassign->activity_group == 0)
       else {
-        foreach ($iassign_list as $iassign) {
-          if ($iassign->type_iassign == 3) {
-            $iassign_array_exercise[$i_exercise] = $iassign;
+        foreach ($iassign_statement_list as $one_iassign) {
+          if ($one_iassign->type_iassign == 3) {
+            $iassign_array_exercise[$i_exercise] = $one_iassign;
             $i_exercise++;
-            } // if ($iassign->type_iassign == 3)
-          if ($iassign->type_iassign == 2) {
-            $iassign_array_test[$i_test] = $iassign;
+            } // if ($one_iassign->type_iassign == 3)
+          if ($one_iassign->type_iassign == 2) {
+            $iassign_array_test[$i_test] = $one_iassign;
             $i_test++;
-            } // if ($iassign->type_iassign == 2)
-          if ($iassign->type_iassign == 1) {
-            $iassign_array_example[$i_example] = $iassign;
+            } // if ($one_iassign->type_iassign == 2)
+          if ($one_iassign->type_iassign == 1) {
+            $iassign_array_example[$i_example] = $one_iassign;
             $i_example++;
-            } // if ($iassign->type_iassign == 1)
+            } // if ($one_iassign->type_iassign == 1)
           }
         }
 
+      // Now insert HTML with iAssign statements and their URL
       if ($iassign_array_exercise) {
         $title = get_string('exercise', 'iassign').(count($iassign_array_exercise)>1?'s':'');
         $this->show_iassign($title, $iassign_array_exercise, $i_exercise);
@@ -4909,18 +5178,18 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
         $this->show_iassign($title, $iassign_array_test, $i_test);
         }
       if ($iassign_array_example) {
-        $title = get_string('example', 'iassign').(count($iassign_array_example)>1?'s':'');;
+        $title = get_string('example', 'iassign').(count($iassign_array_example)>1?'s':'');
         $this->show_iassign($title, $iassign_array_example, $i_example);
         }
       if ($iassign_array_general) {
         $title = "";
         $this->show_iassign($title, $iassign_array_general, $i_general);
         }
-      } else { // if ($iassign_list)
+      } else { // if ($iassign_statement_list)
         print $OUTPUT->notification(get_string('no_activity', 'iassign'), 'notifysuccess');
         }
 
-    if (count($iassign_list) > 5 && !(has_capability('mod/iassign:submitiassign', $this->context, $USER->id))) {
+    if (count($iassign_statement_list) > 5 && !(has_capability('mod/iassign:submitiassign', $this->context, $USER->id))) {
       if (has_capability('mod/iassign:viewiassignall', $this->context, $USER->id)) {
         print $OUTPUT->box_start();
         print '<table width=100% border=0><tr>' . "\n";
@@ -4939,7 +5208,7 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
         print '</tr></table>' . "\n";
         print $OUTPUT->box_end();
         } // if (has_capability('mod/iassign:editiassign', $this->context, $USER->id))
-      } // if (count($iassign_list) > 5 && !(has_capability('mod/iassign:submitiassign', $this->context, $USER->id)))
+      } // if (count($iassign_statement_list) > 5 && !(has_capability('mod/iassign:submitiassign', $this->context, $USER->id)))
 
       // if (has_capability('mod/iassign:submitiassign', $this->context, $USER->id))
       //   $this->view_legend_icons();
@@ -4947,6 +5216,7 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
 
 
   /// Display all iAssigns: the list of activities inside the iAssign block
+  //  @calledby this->view_iassigns(): $this->show_iassign($title, $iassign_array_exercise, $i_exercise);
   //  HTTP: ./mod/iassign/view.php?id= <$id>
   function show_iassign ($title, $iassign_array, $total_of_activities) {
     global $USER, $CFG, $DB, $OUTPUT, $PAGE;
@@ -5039,7 +5309,7 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
       $radio_buttons .= "</ul>";
       }
 
-    print $radio_buttons . "    <center><input type='submit' value='OK' onClick='return validate_move();' />\n &nbsp;
+    print $radio_buttons . "    <center><input type='submit' value='OK' onClick='return validate_move();' />\n  
       <input type='button' value='" . get_string('cancel', 'iassign') . "' onClick='closeModal()'  data-bs-dismiss='modal' /></center>
     </form>
     </div></div> </div></div>\n";
@@ -5136,9 +5406,10 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
         else
           $iassign_up = $iassign_array[$j]->id;
         if ($iassign_array[$j]->visible == 0)
-          $links = "&nbsp;<a href='view.php?id=" . $id . "&userid_iassign=" . $USER->id . "&action=view&iassign_current=" . $iassign_current . "'><font color='#bbbbbb'>" . $iassign_array[$j]->name . "</font></a>\n";
+          $links = " <a href='view.php?id=" . $id . "&userid_iassign=" . $USER->id . "&action=view&iassign_current=" . $iassign_current . "'><font color='#bbbbbb'>" . $iassign_array[$j]->name . "</font></a>\n";
         else
-          $links = "&nbsp;<a href='view.php?id=" . $id . "&userid_iassign=" . $USER->id . "&action=view&iassign_current=" . $iassign_current . "'>" . $iassign_array[$j]->name . "</a>\n";
+          $links = " <a href='view.php?id=" . $id . "&userid_iassign=" . $USER->id . "&action=view&iassign_current=" . $iassign_current . "'>" . $iassign_array[$j]->name . "</a>\n";
+
         $links .= $comment_unread;
         if (has_capability('mod/iassign:editiassign', $this->context, $USER->id) && $USER->iassignEdit == 1) {
           $action_links = "<nav aria-label='Action links'><ul class='pagination pagination-sm mb-0 my-1 text-success'>\n";
@@ -5183,7 +5454,7 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
       $vector_final_order = array(); // get the final order to be used to correct existent one
       for ($j=0; $j<$total_of_activities; $j++) { // List all iAssign activity inside this block
         //D echo $j . ": id=" . $iassign_array[$j]->id . ", position=" . $iassign_array[$j]->position . "<br/>";
-	if ($iassign_array[$j]->position!=($j+1)) {
+        if ($iassign_array[$j]->position!=($j+1)) {
           activity::move_change_activity_position($DB, $iassign_array[$j]->id, $iassign_array[$j]->id, $j+1, $j+1);
           }
         }
@@ -5200,7 +5471,7 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
         if ($iassign_array[$j]->visible == 1) {
           $iassign_current = $iassign_array[$j]->id;
           $iassign_submission = $DB->get_record('iassign_submission', array('iassign_statementid' => $iassign_current, 'userid' => $USER->id));
-          $links = "&nbsp;<a href='view.php?id=" . $id . "&userid_iassign=" . $USER->id . "&action=view&iassign_current=" . $iassign_current . "'>" . $iassign_array[$j]->name . "</a>\n";
+          $links = " <a href='view.php?id=" . $id . "&userid_iassign=" . $USER->id . "&action=view&iassign_current=" . $iassign_current . "'>" . $iassign_array[$j]->name . "</a>\n";
           $icon_status = "";
           $icon_comment = "";
           if ($iassign_submission) {
@@ -5258,7 +5529,7 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
 
           print '<tr><td style="white-space: nowrap; width: 1%; padding-right: 0; text-align: center;">' . $icon_status . '</td><td style="white-space: nowrap; width: 1%; padding-right: 2rem; padding-left: 0.2rem;">'
             . $links . '</td><td>' . $icon_comment . '</td></tr>' . "\n";
-          //print '<p>' . $icon_status . '&nbsp;' . $links . '&nbsp;' . $icon_comment . '</p>' . "\n";
+          //print '<p>' . $icon_status . ' ' . $links . ' ' . $icon_comment . '</p>' . "\n";
           } // if ($iassign_array[$j]->visible == 1)
 
         } // for ($j=0; $j<$total_of_activities; $j++)
@@ -5277,7 +5548,7 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
         $icon_comment = "";
         if ($iassign_array[$j]->visible == 1) {
           $iassign_current = $iassign_array[$j]->id;
-          $links = "&nbsp;<a href='view.php?id=" . $id . "&userid_iassign=" . $USER->id . "&action=view&iassign_current=" . $iassign_current . "'>" . $iassign_array[$j]->name . "</a>\n";
+          $links = " <a href='view.php?id=" . $id . "&userid_iassign=" . $USER->id . "&action=view&iassign_current=" . $iassign_current . "'>" . $iassign_array[$j]->name . "</a>\n";
           print '<p>' . $links . '</p>' . "\n";
           } // if ($iassign_array[$j]->visible == 1)
         }
@@ -5290,7 +5561,7 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
   /// Show message of return
   function return_home_course ($message) {
     //D global $DB, $OUTPUT;
-    //D $link_return = "&nbsp;<a href='" . $this->return . "'>" . iassign_icons::insert('home') . get_string('activities_page', 'iassign') . "</a>";
+    //D $link_return = " <a href='" . $this->return . "'>" . iassign_icons::insert('home') . get_string('activities_page', 'iassign') . "</a>";
     //D echo $OUTPUT->box_start();
     //D echo '<table width=100% border=0 valign="top">' . "\n";
     //D echo '<tr><td align="left"><strong>' . "\n";
@@ -5322,10 +5593,10 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
       foreach ($comments as $tmp) {
         $user_data = $DB->get_record("user", array('id' => $tmp->comment_authorid));
         // if (has_capability('mod/iassign:editiassign', $context, $tmp->comment_authorid)) {
-        //  $text .= "<tr><td bgcolor='#fee7ae'><b> $user_data->firstname</b>&nbsp;(" . userdate($tmp->timecreated) . ")</br>\n";
+        //  $text .= "<tr><td bgcolor='#fee7ae'><b> $user_data->firstname</b> (" . userdate($tmp->timecreated) . ")</br>\n";
         //  $text .= $tmp->comment . "</td></tr>";
         //} else {
-        //  $text .= "<tr><td bgcolor='#dce7ec'>&raquo;<b>" . $user_data->firstname . "</b>&nbsp;(" . userdate($tmp->timecreated) . "</br>\n";
+        //  $text .= "<tr><td bgcolor='#dce7ec'>&raquo;<b>" . $user_data->firstname . "</b> (" . userdate($tmp->timecreated) . "</br>\n";
         $avatar = new user_picture($user_data);
         $avatar->courseid = $COURSE->id;
         $avatar->link = true;
@@ -5333,10 +5604,10 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
         $user_picture = str_replace('"35"', '"45"', $user_picture);
 
         if ($even) {
-          $text .= "<tr><td style='vertical-align: middle; width: 55px !important;' bgcolor='" . $colorEdit1 . "'>$user_picture</td><td bgcolor='" . $colorEdit1 . "' style='padding-left: 0px !important;'><b style='font-size: 1.1rem;'>" . $user_data->firstname . "</b>&nbsp;<span style='color: #686969; font-size: 90%'><i class='fa fa-clock-o' aria-hidden='true' style='margin-left: 2rem; margin-right: .1rem;'></i> " . userdate($tmp->timecreated) . "</span></br>\n";
+          $text .= "<tr><td style='vertical-align: middle; width: 55px !important;' bgcolor='" . $colorEdit1 . "'>$user_picture</td><td bgcolor='" . $colorEdit1 . "' style='padding-left: 0px !important;'><b style='font-size: 1.1rem;'>" . $user_data->firstname . "</b> <span style='color: #686969; font-size: 90%'><i class='fa fa-clock-o' aria-hidden='true' style='margin-left: 2rem; margin-right: .1rem;'></i> " . userdate($tmp->timecreated) . "</span></br>\n";
           $even = 0;
         } else {
-          $text .= "<tr><td style='vertical-align: middle; width: 55px !important;' bgcolor='" . $colorEdit2 . "'>$user_picture</td><td bgcolor='" . $colorEdit2 . "' style='padding-left: 0px !important;'><b style='font-size: 1.1rem;'>" . $user_data->firstname . "</b>&nbsp;<span style='color: #686969; font-size: 90%'><i class='fa fa-clock-o' aria-hidden='true' style='margin-left: 2rem; margin-right: .1rem;'></i> " . userdate($tmp->timecreated) . "</span></br>\n";
+          $text .= "<tr><td style='vertical-align: middle; width: 55px !important;' bgcolor='" . $colorEdit2 . "'>$user_picture</td><td bgcolor='" . $colorEdit2 . "' style='padding-left: 0px !important;'><b style='font-size: 1.1rem;'>" . $user_data->firstname . "</b> <span style='color: #686969; font-size: 90%'><i class='fa fa-clock-o' aria-hidden='true' style='margin-left: 2rem; margin-right: .1rem;'></i> " . userdate($tmp->timecreated) . "</span></br>\n";
           $even = 1;
           }
         $text .= "<div style='padding-left: 0rem; padding-top: .2rem;'>" . $tmp->comment . "</div></td></tr>\n";
@@ -5376,10 +5647,13 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
         $event->trigger();
         } // foreach ($verify_message as $message)
       }
-    }
+    } // function update_comment($iassign_submissionid)
 
 
   /// Record comment of activity
+  //  @calledby locallib.php!view(): $this->action(); // calls '$this->view_iLM();'
+  //  @calledby __construct(.): $this->view();
+  //  @calledby referer: http://.../mod/iassign/view.php?action=viewsubmission&id=26981&iassign_submission_current=35665&userid_iassign=10823&iassign_current=6848&view_iassign=1&row=6&column=2
   function write_comment_submission () {
     global $USER, $CFG, $DB;
     $id = $this->cm->id;
@@ -5391,36 +5665,32 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
 
     $return = "" . $CFG->wwwroot . "/mod/iassign/view.php?action=viewsubmission&id=" . $id . "&iassign_submission_current=" . $this->iassign_submission_current . "&userid_iassign=" . $this->userid_iassign . "&iassign_current=" . $this->activity->get_activity()->id . "&row=" . ($row) . "&column=" . ($column);
 
-    $link_return = "&nbsp;<a href='" . $return . "'>" . iassign_icons::insert('return_home') . get_string('return', 'iassign') . "</a>";
+    $link_return = " <a href='" . $return . "'>" . iassign_icons::insert('return_home') . get_string('return', 'iassign') . "</a>";
 
     $str1 = trim($submission_comment);
     $str2 = trim(get_string('box_comment_message', 'iassign'));
 
     if (!empty($submission_comment) && (strcmp($str1, $str2) != 0)) { // there is comment and it is different from "previous"
-      //D $iassign_submission = $DB->get_record("iassign_submission", array("id" => $this->iassign_submission_current)); //MOOC 2016
       if (has_capability('mod/iassign:submitiassign', $this->context, $USER->id) && !is_siteadmin()) { //MOOC '&& !is_siteadmin()'
         $receiver = 1; // student message to teacher
         $this->action = 'view';
-        //D $iassign_statement_activity_item = $DB->get_record("iassign_statement", array("id" => $iassign_submission->iassign_statementid)); //MOOC 2016
-        //D $tousers = get_users_by_capability($this->context, 'mod/iassign:evaluateiassign'); //MOOC 2016
-        } else {
-        $receiver = 2; // teacher message to student
+        }
+      else {
+        $receiver = 2; // teacher/"non-editing teacher" message to student
         $this->action = 'viewsubmission';
-        //D $tousers = array(); //MOOC 2016
-        //MOOC 2016 //T $tousers[] = $DB->get_record("user", array("id" => $iassign_submission->userid)); //TODO Para registrar mensagem na area do Moodle - tem que ativar abaixo
         }
 
-      //MOOC 2016: foi p/ 15 linhas acima:
+      // Get record from 'iassign_submission'
       $iassign_submission = $DB->get_record("iassign_submission", array("id" => $this->iassign_submission_current));
 
-      // verificar se existe uma submissão para o exercício e aluno informados
+      // Look if the student has previou submission and inform him
       if (!$iassign_submission) {
         $iassign_submission = $DB->get_record("iassign_submission", array("iassign_statementid" => $this->activity->get_activity()->id, "userid" => $USER->id));
         }
 
-      if (!$iassign_submission) {
+      if (!$iassign_submission) { // the student has none submission to this activity, creates an empty one
         $iassign_statement_activity_item = $DB->get_record("iassign_statement", array("id" => $this->activity->get_activity()->id));
-        $id_submission = $this->new_submission($iassign_statement_activity_item->id, $this->userid_iassign, $receiver);
+        $id_submission = $this->empty_submission($iassign_statement_activity_item->id, $this->userid_iassign, $receiver);
         $this->iassign_submission_current = $id_submission;
         }
       else {
@@ -5438,6 +5708,9 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
         foreach ($comments as $tmp)
           $sum_comment = $tmp;
 
+      //DEBUG To debug JavaScript calling, copy here the code in code_to_write_file_through_javascript_calling()	  
+      //DEBUG require_once("ilm_debug/escreva.php"); ... $resp = writeContent("", "", "write_comment_submission_comment.txt", $contexto . "\n" . $texto);
+
       if ($sum_comment == 0) {
         $newentry = new stdClass();
         $newentry->iassign_submissionid = $id_submission;
@@ -5446,7 +5719,6 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
         $newentry->comment = $submission_comment;
         $newentry->receiver = $receiver;
         $ia_assign_submissions_comment_id = $DB->insert_record('iassign_submission_comment', $newentry);
-        //T foreach ($tousers as $touser) { //TODO Para registrar mensagem na area do Moodle - tem que ativar '$tousers[] = $DB->get_record(...);' acima
 
         // Trigger module viewed event
         $event = \mod_iassign\event\submission_comment_created::create(array(
@@ -5467,16 +5739,18 @@ echo "<br/><br/><br/><br/><br/>get_update_files: iassign_statement: " . $context
     } // function write_comment_submission()
 
 
-  /// Writes a new submission
-  //  The first student answer is under 'function get_answer()'
-  function new_submission ($iassignid, $id_user, $receiver) {
+  /// Writes one artificial submission, to be associated with {iassign_submission_comment}
+  //  since {iassign_submission_comment}.iassign_submissionid = {iassign_submission}.id
+  //  A real register to {iassign_submission} is performed by 'this->get_answer()'
+  //  @calledby class iassign : function write_comment_submission(): $id_submission = $this->empty_submission($iassign_statement_activity_item->id, $this->userid_iassign, $receiver);
+  function empty_submission ($iassignid, $id_user, $receiver) {
     global $USER, $DB, $OUTPUT;
     $newentry = new stdClass();
     $newentry->iassign_statementid = $iassignid;
     $newentry->userid = $id_user;
     $newentry->timecreated = time();
     $newentry->timemodified = time();
-    $newentry->answer = 0; // student only submit message
+    $newentry->answer = 0; // student only submited a message
     if ($receiver == 2) // teacher message to student (write id teacher)
       $newentry->teacher = $USER->id;
 
@@ -5550,9 +5824,9 @@ class activity {
     print $OUTPUT->header();
 
     $output .= $OUTPUT->box_start();
-    $output .= "<p>" . get_string('delete_activity', 'iassign') . "&nbsp;<strong>" . $this->activity->name . "</strong></p>";
+    $output .= "<p>" . get_string('delete_activity', 'iassign') . " <strong>" . $this->activity->name . "</strong></p>";
     if ($iassign_submission_currents) {
-      $output .= "<p>" . get_string('number_submissions', 'iassign') . "&nbsp;<strong>" . count($iassign_submission_currents) . "</strong></p>";
+      $output .= "<p>" . get_string('number_submissions', 'iassign') . " <strong>" . count($iassign_submission_currents) . "</strong></p>";
       if (!has_capability('mod/iassign:deleteiassignnotnull', $USER->context, $USER->id)) {
         $output .= $OUTPUT->heading(get_string('delete_activity_permission_adm', 'iassign'));
         $output .= $OUTPUT->single_button($return, get_string('return', 'iassign'), 'get');
@@ -5616,12 +5890,14 @@ class activity {
       iassign::update_grade_iassign($this->activity->iassignid);
 
       if ($delete_iassign_current) {
-        $iassign->return_home_course('confirm_delete_iassign');
-        //$msg = get_string ( 'confirm_delete_iassign', 'iassign' );
+        //x $iassign->return_home_course('confirm_del_iassign');
+        $iassign->return_home_course(get_string('confirm_del_iassign', 'iassign')); // Activity successfully removed.
+        //$msg = get_string('confirm_del_iassign', 'iassign');
         }
       else {
-        $iassign->return_home_course('error_confirm_delete_iassign');
-        //$msg = get_string ( 'error_confirm_delete_iassign', 'iassign' );
+        //x $iassign->return_home_course('error_confirm_del_iassign');
+        $iassign->return_home_course(get_string('error_confirm_del_iassign', 'iassign'));
+        //$msg = get_string('error_confirm_del_iassign', 'iassign');
         }
       // if (($this->action == 'deleteyes') && (has_capability('mod/iassign:deleteassignnull', $this->context, $USER->id)))
       }
@@ -5693,10 +5969,14 @@ class activity {
 
 
   /// Add new interactive activities (register in table 'iassign_statement')
+  //  After 'add_edit_iassign()' built form (using 'iassign_form.php'), 'new_iassign(.)'
+  //  is used to process new activity (register im {iassign_statement} and in {files}.
+  //  The file content arrives here through form, temporaly stored in MoodleData "filedir"
   //  @calledby this->add_edit_iassign() : $iassignid = $this->activity->new_iassign($result);
   //  @see      ilm_manager.php: $ilm_manager_instance->ilm_editor_new();
   function new_iassign ($param) {
     global $DB;
+    //D echo "locallib.php:new_iassign(): param->file=" . $param->file . "<br/>";
 
     $newentry = new stdClass();
     $newentry->iassignid = $param->iassignid;
@@ -5720,17 +6000,20 @@ class activity {
     $newentry->author_modified_name = $param->author_modified_name;
     $newentry->iassign_ilmid = $param->iassign_ilmid;
 
+    // $param->file is the {files}.id: it came from the attached file (not from {iassign_statement}.file)
+    $newentry->file = $param->file;       // came from a file from 'get_file_storage()' (it is its ID)
     $newentry->filesid = $param->file;    // came from a file from 'get_file_storage()' (it is its ID)
 
     //TODO criar o campo 'iassign_statement.filesid' e usar: $newentry->filesid = $param->file; // register 'files.id' here in 'iassign_statement.filesid'
 
+    $time_now = time();
     $newentry->grade = $param->grade;
-    $newentry->timemodified = time();
-    $newentry->timecreated = time();
+    $newentry->timemodified = $time_now;
+    $newentry->timecreated = $time_now;
     if ($param->type_iassign == 1) {
       $newentry->timedue = 0;
       $newentry->timeavailable = 0;
-      } // if ($param->type_iassign == 1)
+      }
     else {
       $newentry->timedue = $param->timedue;
       $newentry->timeavailable = $param->timeavailable;
@@ -5745,30 +6028,42 @@ class activity {
     $newentry->automatic_evaluate = $param->automatic_evaluate;
     $newentry->show_answer = $param->show_answer;
 
-    $id = $DB->insert_record("iassign_statement", $newentry);
+    // ./lib/dml/moodle_database.php: public abstract function insert_record($table, $dataobject, $returnid=true, $bulk=false)
+    // ./lib/dml/mysqli_native_moodle_database.php: public function insert_record($table, $dataobject, $returnid=true, $bulk=false): return $this->insert_record_raw($table, $cleaned, $returnid, $bulk);
+    $new_iassign_statement_id = $DB->insert_record("iassign_statement", $newentry); // get the new {iassign_statement}.id
 
-    if ($id) {
+    if ($new_iassign_statement_id) { // now, let's create the reference in {files} to the file in MoodleData
       $component = 'mod_iassign';
-      $filearea = 'exercise';
+      $filearea = 'exercise'; // the associated {files} has field 'filearea="activity"'
+      //HISTORY: old version of iAssing (at least since 2012), here was used {files}.filearea = 'activity'
 
+      // Remember: $param->file is the {files}.id (of a temporary file in MoodleData) selected to this activity
       $fs = get_file_storage(); // Get reference to all files in Moodle data
-      $file = $fs->get_file_by_id($param->file);
+      $new_file_fs = $fs->get_file_by_id($param->file); // remember: $param->file is the {files}.id selected to this activity
+      // Attention: $fs->get_file_by_id(.) return is different of $fs->get_area_files(.) that return "./lib/filestorage/file_storage.php" object
 
-      $itemid = $file->get_itemid() + $id; //TODO Verificar: melhor deixar "$itemid = $file->get_itemid()" pois assim 'files.itemid' guarda 'iassign_statement.id'???
+      // ATTENTION: {files}.itemid must be equal to {iassign_statement}.id and {iassign_statement}.filesid = {files}.id
+      $itemid = $new_iassign_statement_id; // remember: {files}.itemid = {iassign_statement}.id
 
-      // ATTENTION: {files}.itemid must be equal to {iassign_statement}.id
-      // $itemid = $id;
+      //D //TODO Verificar: melhor deixar "$itemid = $new_file_fs->get_itemid()" pois assim 'files.itemid' guarda 'iassign_statement.id'???
+      //D echo "new_iassign_statement_id=" . $new_iassign_statement_id . "<br/>\n";
+      //D //echo "new_file_fs: id=" . $new_file_fs->get_id() . ", filename=" . $new_file_fs->get_filename() . ", contextid=" . $new_file_fs->get_contextid() .
+      //D //", filearea=" . $new_file_fs->get_filearea() . ", itemid=" . $new_file_fs->get_itemid() . ", pathnamehash=" . $new_file_fs->get_pathnamehash() . "<br/>";
+      //D echo "new_file_fs: "; print_r($new_file_fs); echo "<br/>";
+      //D echo "contextid=" . $param->context->id . ", component=" . $component . ", filearea=" . $filearea . ", itemid=" . $itemid . "<br/>";
+      //D //exit;
 
-      // File already inserted in other context!
+      // Actual file already inserted in other context (and with filearea='activity') with the iAssign file selector!
+      // Make a copy of 'new_file_fs' now with {iassign_statement} context_id and with filearea='exercise'
+      // ./lib/filestorage/file_storage.php: class file_storage: create_file_from_storedfile(.): always create 2 entries in {files} (one to directory with filename=".")
       //TODO Verificar se apenas esta' inserindo nova referencia em 'files' (NAO deve duplicar no Moodle Data)
-      $newfile = $fs->create_file_from_storedfile(array('contextid' => $param->context->id, 'component' => $component, 'filearea' => $filearea, 'itemid' => $itemid), $file);
+      $newfile_fs = $fs->create_file_from_storedfile(array('contextid' => $param->context->id, 'component' => $component, 'filearea' => $filearea, 'itemid' => $itemid), $new_file_fs);
+      //D echo "newfile_fs: id=" . $newfile_fs->get_id() . ", filearea=" . $newfile_fs->get_filearea() . ", itemid=" . $newfile_fs->get_itemid() . "<br/>\n";
+      //D //exit;
 
       $updateentry = new stdClass();
-      $updateentry->id = $id;
-
-      //TODO Implementar campo 'iassign_statement.filesid' e usar: $updateentry->filesid = $param->file; // register in 'iassign_statement' the 'files.id'
-
-      $updateentry->filesid = $newfile->get_itemid();
+      $updateentry->id = $new_iassign_statement_id;
+      $updateentry->filesid = $newfile_fs->get_id(); // {iassign_statement}.filesid must have {files}.id
       if (!$DB->update_record("iassign_statement", $updateentry))
         print_error('error_add', 'iassign');
 
@@ -5781,7 +6076,7 @@ class activity {
       //D  foreach ($iassign_ilm_configs as $iassign_ilm_config) {
       //D  if ($iassign_ilm_config->param_type != 'static') {
       //D  $newentry = new stdClass();
-      //D  $newentry->iassign_statementid = $id;
+      //D  $newentry->iassign_statementid = $new_iassign_statement_id;
       //D  $newentry->iassign_ilm_configid = $iassign_ilm_config->id;
       //D  $newentry->param_name = $iassign_ilm_config->param_name;
       //D  $newentry->param_value =(is_array($param->{'param_'.$iassign_ilm_config->id}) ? implode(",", $param->{'param_'.$iassign_ilm_config->id}) : $param->{'param_'.$iassign_ilm_config->id});
@@ -5791,10 +6086,10 @@ class activity {
       //D  }
       //D  }
       // log event --------------------------------------------------------------------------------------
-      iassign_log::add_log('add_iassign_exercise', 'name: ' . $param->name, $id, $param->iassign_ilmid);
+      iassign_log::add_log('add_iassign_exercise', 'name: ' . $param->name, $new_iassign_statement_id, $param->iassign_ilmid);
       // log event --------------------------------------------------------------------------------------
 
-      return $id;
+      return $new_iassign_statement_id;
       }
     else
       print_error('error_add', 'iassign');
@@ -5812,7 +6107,7 @@ class activity {
     $iassign = $DB->get_record("iassign", array("id" => $iassign_statement_activity_item->iassignid));
 
     $event = new stdClass();
-    $event->name = $iassign->name . '&nbsp;-&nbsp;' . $iassign_statement_activity_item->name;
+    $event->name = $iassign->name . ' - ' . $iassign_statement_activity_item->name;
     $event->description = $iassign_statement_activity_item->name;
     $event->courseid = $iassign->course;
     $event->groupid = 0;
@@ -5823,7 +6118,7 @@ class activity {
     $event->timestart = $iassign_statement_activity_item->timeavailable;
     $event->timeduration = ($iassign_statement_activity_item->timedue - $iassign_statement_activity_item->timeavailable);
     calendar_event::create($event);
-    }
+    } // static function add_calendar($iassignid)
 
 
   /// Update the calendar entries for this iassign
@@ -5847,7 +6142,7 @@ class activity {
         }
       }
     if ($event->id != 0) {
-      $event->name = $iassign->name . '&nbsp;-&nbsp;' . $iassign_statement_activity_item->name;
+      $event->name = $iassign->name . ' - ' . $iassign_statement_activity_item->name;
       $event->description = $iassign_statement_activity_item->name;
       $event->timestart = $iassign_statement_activity_item->timeavailable;
       $event->timeduration = ($iassign_statement_activity_item->timedue - $iassign_statement_activity_item->timeavailable);
@@ -5880,33 +6175,185 @@ class activity {
 
 
   /// Update interactive activities
+  //  Reaches this point after teacher "clicks" the "update button" (sending all of his fields update)
+  //  Here is registered update in {iassign_statement} and {files}
+  //  @calledby this->activity->add_edit_iassign(): $iassignid = $this->activity->update_iassign($result);
   function update_iassign ($param) {
-    global $DB;
-
+    global $DB, $USER;
     $component = 'mod_iassign';
     $filearea = 'exercise';
     $fs = get_file_storage(); // Get reference to all files in Moodle data
-    $file = $fs->get_file_by_id($param->file);
-    $fileold = $fs->get_file_by_id($param->fileold);
+    $one_file_fs = $fs->get_file_by_id($param->file); // important: $param->file has the {files}.id selected
+    $one_file_fsold = $fs->get_file_by_id($param->fileold);
 
-    if ($param->file != $param->fileold) {
-      if ($fileold) {
-        $fileoldarea = $fs->get_area_files($fileold->get_contextid(), $fileold->get_component(), $fileold->get_filearea(), $fileold->get_itemid());
-        foreach ($fileoldarea as $value) {
-          $value->delete();
+    //DEBUG //REMOVER
+if (!isset($param->fileid)) $param->fileid = NULL;
+$aux_fs_id = "[erro]";   $aux_fs_itemid = "[erro]"; // function update_iassign($param)
+$aux_fs_filename = "[erro]";
+$aux_fs_old_id = "[erro]"; 
+$aux_fs_old_itemid = "[erro]";
+$aux_fs_old_Filename = "[erro]";
+try {
+  if ($one_file_fs) {
+    if (!empty($one_file_fs))                    $aux_fs_id = $one_file_fs->get_id();
+    if (!empty($one_file_fs))                    $aux_fs_itemid = $one_file_fs->get_itemid();
+    if (!empty($one_file_fs))                    $aux_fs_filename = $one_file_fs->get_filename();
+    if (!empty($one_file_fsold))                 $aux_fs_old_id = $one_file_fsold->get_id();
+    if (!empty($one_file_fsold))                 $aux_fs_old_itemid = $one_file_fsold->get_itemid();
+    if (!empty($one_file_fsold))                 $aux_fs_old_Filename = $one_file_fsold->get_filename();
+    }
+} catch (Exception $e) {
+  echo 'Caught exception: ',  $e->getMessage(), "\n";
+  }
+if ($USER->id==3) { //D REMOVER
+echo "x locallib.php:update_iassign(.): param->id=" . $param->id, ", param->file=" . $param->file . ", param->filesid=" . $param->fileid . ", param->fileold=" . $param->fileold . "<br/>";
+echo "x one_file_fs : id=" . $aux_fs_id . ", itemid=" . $aux_fs_itemid . ", filename=" . $aux_fs_filename . "<br/>";
+echo "x one_file_fsold : id=" . $aux_fs_old_id . ", itemid=" . $aux_fs_old_itemid . ", filename=" . $aux_fs_old_Filename . "<br/>";
+} //D REMOVER
+    //D echo "-------------------------------------------------------------------------------<br/>"; //D //exit;
+
+    if ($param->file != $param->fileold) { // changed the content file: $param->file is the new {files}.id and $param->fileold is the old {files}.id
+      if ($one_file_fsold) {
+        // Remove old file content in {files}: remove its 2 references in {files} (beside the {files}.id, the other associated with {files}.filename='.'
+        $fileoldarea = $fs->get_area_files($one_file_fsold->get_contextid(), $one_file_fsold->get_component(), $one_file_fsold->get_filearea(), $one_file_fsold->get_itemid());
+        foreach ($fileoldarea as $one_file_from_fs) {
+if ($USER->id==3) echo " (a) delete(): one_file_from_fs : id=" . $one_file_from_fs->get_id() . ", itemid=" . $one_file_from_fs->get_itemid() . ", filename=" . $one_file_from_fs->get_filename() . "<br/>";
+          $one_file_from_fs->delete(); // remove old file from {files} (but keep real content in MoodleData)
           }
         }
 
-      if (!$fs->file_exists($param->context->id, $component, $filearea, $file->get_itemid(), $file->get_filepath(), $file->get_filename())) {
-        $itemid = $file->get_itemid() + $param->iassign_id;
-        $newfile = $fs->create_file_from_storedfile(array('contextid' => $param->context->id, 'component' => $component, 'filearea' => $filearea, 'itemid' => $itemid), $file);
-        $param->file = $newfile->get_itemid();
+      // To get the file to be associated with {iassign_statement}.id = $param->iassign_id
+      // $newfile_onefile = NULL; 
+      $newfile_onefile_final = NULL; // to get {files} with actual file content (not the directory {files}.filename='.')
+
+      $itemid = $param->iassign_id; // {files}.itemid = {iassign_statement}.id
+
+      // If the file was send with $one_file_fs->get_itemid()==0, better use '$param->id'
+      // ./lib/filestorage/stored_file.php: public function file_exists($contextid, $component, $filearea, $itemid, $filepath, $filename)
+      // if (!$fs->file_exists($param->context->id, $component, $filearea, $one_file_fs->get_itemid(), $one_file_fs->get_filepath(), $one_file_fs->get_filename()))
+      // if (!$fs->file_exists($param->context->id, $component, $filearea, $param->id, $one_file_fs->get_filepath(), $one_file_fs->get_filename()))
+      if (!$fs->file_exists($param->context->id, $component, $filearea, $itemid, $one_file_fs->get_filepath(), $one_file_fs->get_filename())) {
+        // The file is new in {files} (perhaps it is not new in Moodle Data)
+        if ($USER->id==3) { //D REMOVER
+echo "x USER==3: entrou em !fs->file_exists: filearea=" . $filearea . ", get_itemid=" . $aux_fs_itemid . ", get_filepath=" . $one_file_fs->get_filepath() . "<br/>";
+echo "x  * Acabou de remover 2 referencias velhas para {files}, agora deve criar 2 novas<br/>";
+echo "x one_file_fs->get_id()=" . $aux_fs_id . ", one_file_fs->get_itemid()=" . $aux_fs_itemid . ", one_file_fs->get_filename()=" . $aux_fs_filename . "<br/>";
+echo "x param->file=" . $param->file . ", param->fileold=" . $param->fileold . "<br/>";
+echo "x itemid=" . $itemid . " <- param->iassign_id=" . $param->iassign_id . ", param->id=" . $param->id . "<br/>";
+echo "x new_iassign_statement_id = " . $new_iassign_statement_id . "<br/>";
+//exit;
+} //D
+//exit; //REMOVER exit
+
+        //D  $itemid = $one_file_fs->get_itemid() + $param->iassign_id; //REVER!!!! $param->iassign_id tem o valor do {iassign_statement}.id
+        //2022/09/27 $itemid = $param->id; // {files}.itemid = {iassign_statement}.id
+        //D moved up: $itemid = $param->iassign_id; // {files}.itemid = {iassign_statement}.id
+
+        // ./lib/filestorage/file_storage.php : "public function create_file_from_storedfile($filerecord, $fileorid)" 1051/2412 on Moodle 2018120302.08
+        $newfile_fs = $fs->create_file_from_storedfile(array('contextid' => $param->context->id, 'component' => $component, 'filearea' => $filearea, 'itemid' => $itemid), $one_file_fs);
+
+// Exception - sizeof(): Argument #1 ($value) must be of type Countable|array, stored_file given
+// Exception - sizeof(): Argument #1 ($value) must be of type Countable|array, stored_file given
+if ($USER->id==3)
+  echo "x USER.id=3: Criado novo arquivo? com contextid=".$param->context->id.", itemid=".$itemid." => #newfile_fs=" .
+       ((is_null($newfile_fs) || !is_array($newfile_fs)) ? 0 : sizeof($newfile_fs)) . "<br/>";
+
+        if (is_array($newfile_fs)) {
+          // Aditional security: "./lib/filestorage/stored_file.php : create_file_from_storedfile(.)" return only one file
+          foreach ($newfile_fs as $newfile_onefile) { // trocar as referencias {files}.itemid por {iassign_statement}.id
+            //if ($newfile_onefile->get_filename()!=".") { break; } }
+            if ($newfile_onefile->get_itemid()!= $param->iassign_id) {
+if ($USER->id==3) { echo "x Entrou na troca de temp_file.itemid=" . $newfile_onefile->get_itemid() . " <- " . $param->iassign_id . "<br/>"; } //D
+echo "x Cria FS em foreach: temp_file.itemid=" . $newfile_onefile->get_itemid() . ", get_filepath=" . $newfile_onefile->get_filepath() . "<br/>";
+echo "x temp_file->get_id()=" . $newfile_onefile->get_id() . ", temp_file->get_itemid()=" . $newfile_onefile->get_itemid() . ", temp_file->get_filename()=" . $newfile_onefile->get_filename() . "<br/>";
+              // Change the {files}.itemid to the current {iassign_statement}.id
+              require_once 'files_functions.php';
+              $error = update_files($DB, $newfile_onefile->get_id(), $param->iassign_id);
+              }
+            if ($newfile_onefile->get_filename()!='.')
+              $newfile_onefile_final = $newfile_onefile; // file with the content
+            } // foreach
+          } // if (is_array($newfile_fs)) 
+        else {
+          // Since "./lib/filestorage/stored_file.php : create_file_from_storedfile(.)" return only one file use this "else"
+if ($USER->id==3) echo "x USER.id=3: Cria FS fora de laco! newfile_onefile_final: id=". $newfile_fs->get_id() . ", filename=" . $newfile_fs->get_filename() . "<br/>";
+          $newfile_onefile_final = $newfile_fs;
+          }
+
+if ($USER->id==3) { //D REMOVER!
+ if ($newfile_onefile_final==NULL) {
+  echo "x  xxxx Erro: newfile_onefile_final == NULL<br/>Remove {files}: "; //D
+  if (is_array($newfile_fs)) { //D
+    foreach ($newfile_fs as $newfile_onefile) { echo "x id=" . $newfile_onefile->get_id() . ", itemid=" . $newfile_onefile->get_itemid() . ", "; $newfile_onefile->delete(); }
+    } //D
+  else { echo "x Remove apenas 'newfile_fs': id=" . $newfile_fs->get_id() . "<br/>"; $newfile_fs->delete(); } //D
+  } //D
+ }
+
+        //D $param->file = $newfile_fs->get_itemid();
+        $param->file = $newfile_onefile_final->get_id(); // prepare to update {iassign_statement}.filesid = {files}.id
+        $param->filesid = $param->file;
+if ($USER->id==3) { //D REMOVER!
+ echo "x  * atualiza 1 {iassign_statement}.file <- " . $param->file . "<br/>\n";
+ echo "x  * atualiza 1 {iassign_statement}.filesid <- " . $param->filesid . "<br/>\n";
+ }
         }
-      else
-        $param->file = $file->get_itemid();
+      else { // if (!$fs->file_exists($param->context->id, $component, $filearea, $param->id, $one_file_fs->get_filepath(), $one_file_fs->get_filename()))
+        // There exist one {files} in this context, with this name, is there an ERROR?
+        // Try to recover with this previous {files}
+if ($USER->id==3) { //D
+ echo "x locallib.php:update_iassign(.): *** USER==3: entrou em fs->file_exists: provavel ERRO de colisao de arquivos!<br/>";
+ echo "x filearea=" . $filearea . ", param->iassign_id=" . $param->iassign_id . "";
+ }
+        $newfile_fs = $fs->get_area_files($param->context->id, $component, $filearea, $param->id);
+        foreach ($newfile_fs as $temp_file) { // trocar as referencias {files}.itemid por {iassign_statement}.id
+          //if ($temp_file->get_filename()!=".") { break; } }
+if ($USER->id==3) { //REMOVER
+ echo "x get_itemid=" . $aux_fs_itemid . ", get_filepath=" . $one_file_fs->get_filepath() . "<br/>";
+ echo "x one_file_fs->get_id()=" . $one_file_fs->get_id() . ", one_file_fs->get_itemid()=" . $aux_fs_itemid . ", one_file_fs->get_filename()=" . $aux_fs_filename . "<br/>";
+ // echo "x param="; print_r($param); echo "x <br/>param->name=" . $param->name . "<br/>";
+ echo "x param->id=" . $param->id . ", param->name=" . $param->name . "<br/>";
+ echo "x param->file=" . $param->file . ", param->fileold=" . $param->fileold . "<br/>";
+ echo "x itemid=" . $param->id . "<br/>";
+ echo "x newfile_fs->get_id=" . $temp_file->get_id() . "<br/>";
+ echo "x newfile_fs->get_itemid=" . $temp_file->get_itemid() . "<br/>";
+ echo "x newfile_fs->get_filename=" . $temp_file->get_filename() . "<br/>";
+ } //REMOVER
+          if ($temp_file->get_itemid() != $param->iassign_id) {
+if ($USER->id==3) { echo "x Entrou na troca de temp_file.itemid=" . $temp_file->get_itemid() . " <- " . $param->iassign_id . "<br/>"; } //D
+            // Change the {files}.itemid to the current {iassign_statement}.id
+            require_once 'files_functions.php';
+            $error = update_files($DB, $temp_file->get_id(), $param->iassign_id);
+            }
+          if ($temp_file->get_filename()!='.')
+            $newfile_onefile_finel = $temp_file; // file with the content
+          }
+        } // else if (!$fs->file_exists($param->context->id, $component, $filearea, $param->id, $one_file_fs->get_filepath(), $one_file_fs->get_filename()))
+      //exit; //REMOVER exit
+
+      if ($newfile_onefile_final) { // additional security...
+        // $param->file = $newfile_fs->get_id();
+        $param->file = $newfile_onefile_final->get_id(); // prepare to update {iassign_statement}.filesid = {files}.id
+        $param->filesid = $param->file;
+if ($USER->id==3) {
+ echo "x  * atualiza 2 {iassign_statement}.file <- " . $param->file . "<br/>\n";
+ echo "x  * atualiza 2 {iassign_statement}.filesid <- " . $param->filesid . "<br/>\n";
+ }
+        }
+      else {
+        print("update_iassign: error, 'newfile_onefile_final' empty!<br/>"); //TODO Remove this, use 'thrown'
+        // print_error('error_security', 'iassign'); // ./lib/setuplib.php: moodle_exception thrown
+        }
+
       }
     else {
-      $param->file = $file->get_itemid();
+      // one_file_fs=stored_file Object ( [fs:stored_file:private] => file_storage Object ( [tempdir:file_storage:private] => ... ) [file_record:stored_file:private] => stdClass Object ( [id] => 8 [contenthash] => ... ) ... )
+      $param->file = $one_file_fs->get_id();
+      $param->filesid = $param->file;
+if ($USER->id==3) { // - only {user}.id==3 sees it
+ echo "x  * atualiza 3 {iassign_statement}.file <- " . $param->file . "<br/>\n";
+ echo "x  * atualiza 3 {iassign_statement}.filesid <- " . $param->filesid . "<br/>\n";
+ }
       }
 
     $newentry = new stdClass();
@@ -5923,8 +6370,14 @@ class activity {
       $proposition_text = $proposition;
     $newentry->proposition = $proposition_text;
     $newentry->iassign_ilmid = $param->iassign_ilmid;
-    $newentry->filesid = $param->file;    // came from a file from 'get_file_storage()' (it is its ID)
+    $newentry->file = $param->file; // old field of {iassign_statement} to stablish relation with {files}.itemid (now {iassign_statement}.filesid={files}.id
+    if (!$param->filesid) // additional security: $param->filesid is missing, but it must have the {files}.id
+      $newentry->filesid = $param->file;    
+    else
+      $newentry->filesid = $param->filesid; // already defined
     $newentry->grade = $param->grade;
+    if (isset($param->author_name)) // 2023: every time edit activity change old author "firstname&nbsp;lastname" to "firstname lastname ({user}.id)"
+      $newentry->author_name = $param->author_name;
     $newentry->author_modified_name = $param->author_modified_name;
     $newentry->timemodified = time();
     if ($param->type_iassign == 1) {
@@ -5970,8 +6423,15 @@ class activity {
     // log event --------------------------------------------------------------------------------------
     iassign_log::add_log('update_iassign_exercise', 'name: ' . $param->name, $param->iassign_id, $param->iassign_ilmid);
     // log event --------------------------------------------------------------------------------------
+    // remove old file from {files} (and from MoodleData?)
+    // remove old file from {files} (but keep real content in MoodleData)
 
-    return $newentry->id;
+//D REMOVER
+// - only {user}.id==3 sees it
+if ($USER->id==3) echo "x  * Acabou de atualizar {iassign_statement}.id=" . $newentry->id . "=" . $param->iassign_id . " com {ia}.filesid=" . $newentry->filesid . " e {files}.itemid=" . $newentry->id . " (espero)<br/>";
+// xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+
+    return $newentry->id; // to be used by this->add_edit_iassign() to update calendar
     // if ($param->type_iassign==3)
     // $this->update_grade_iassign($param->iassignid);
     } // function update_iassign($param)
@@ -5985,7 +6445,8 @@ class activity {
     if ($this->activity->type_iassign == 3) {
       if ($this->activity->dependency == 0) {
         $output .= '<p style="margin-top: -1rem;"><strong>' . get_string('independent_activity', 'iassign') . '</strong>' . "\n";
-        } else {
+        }
+      else {
         $dependencys = explode(';', $this->activity->dependency);
         $output .= '<p style="margin-top: -1rem;"><strong>' . get_string('dependency', 'iassign') . '</strong>';
         foreach ($dependencys as $dependency) {
@@ -5995,15 +6456,15 @@ class activity {
           } // foreach ($dependencys as $dependency)
         } // if ($iassign_statement_activity_item->dependency == 0)
       if ($this->activity->max_experiment == 0)
-        $output .= '<strong style="margin-left: 3rem;">' . get_string('experiment', 'iassign') . '</strong>&nbsp;' . get_string('ilimit', 'iassign');
+        $output .= '<strong style="margin-left: 3rem;">' . get_string('experiment', 'iassign') . '</strong> ' . get_string('ilimit', 'iassign');
       else
-        $output .= '<strong style="margin-left: 3rem;">' . get_string('experiment_iassign', 'iassign') . '</strong>&nbsp;' . $this->activity->max_experiment . "\n";
-      $output .= '<strong style="margin-left: 3rem;">' . get_string('grade_iassign', 'iassign') . ':</strong>&nbsp;' . $this->activity->grade . '</p>' . "\n";
+        $output .= '<strong style="margin-left: 3rem;">' . get_string('experiment_iassign', 'iassign') . '</strong> ' . $this->activity->max_experiment . "\n";
+      $output .= '<strong style="margin-left: 3rem;">' . get_string('grade_iassign', 'iassign') . ':</strong> ' . $this->activity->grade . '</p>' . "\n";
       } // if ($iassign_statement_activity_item->type_iassign == 3)
 
     $output .= $this->toggle_columns_script();
 
-    $output .= '<p><strong>' . get_string('proposition', 'iassign') . ':</strong></p>&nbsp;<div class="proposition">' . $this->activity->proposition . '</div>' . "\n";
+    $output .= '<p><strong>' . get_string('proposition', 'iassign') . ':</strong></p> <div class="proposition">' . $this->activity->proposition . '</div>' . "\n";
    
     print $OUTPUT->box($output);
     } // function show_info_iassign()
@@ -6040,7 +6501,7 @@ class activity {
       . '" style="float: right"> <i id="columnsbutton" onclick="toggleColumns()" class="fa fa-columns" style="font-size: 1.5rem;" aria-hidden="true" role="button"></i></span>' . "\n";
 
     return $output;
-    } // function write_comment_submission()
+    } // static function toggle_columns_script()
 
 
   static function get_latest_array_item ($DB, $iassignid, $position) { //TODO: may be search for the greatest grade?
@@ -6057,7 +6518,7 @@ class activity {
     global $USER, $CFG, $DB, $OUTPUT;
 
     $return = $CFG->wwwroot . "/mod/iassign/view.php?id=" . $USER->cm;
-    $link_return = "&nbsp;<a href='" . $return . "'>" . iassign_icons::insert('home') . get_string('activities_page', 'iassign') . "</a>";
+    $link_return = " <a href='" . $return . "'>" . iassign_icons::insert('home') . get_string('activities_page', 'iassign') . "</a>";
     $status_iassign = "";
     $status_iassign1 = "";
     $status_iassign2 = "";
@@ -6101,8 +6562,8 @@ class activity {
 
     if (has_capability('mod/iassign:viewiassignall', $USER->context, $USER->id) && ($this->activity->type_iassign == 3)) {
       // Link (with icon) to report survey (to present all interactivy exercises inside this block)
-      $link_report = "<a href='" . $CFG->wwwroot . "/mod/iassign/view.php?id=" . $USER->cm . "&action=report&iassignid=" . $this->activity->iassign_ilmid . "'>" . iassign_icons::insert('view_report') . '&nbsp;' . get_string('report', 'iassign') . "</a>";
-      $output .= '<td width=40% align="right">' . '&nbsp;' . $link_report . '</td>' . "\n";
+      $link_report = "<a href='" . $CFG->wwwroot . "/mod/iassign/view.php?id=" . $USER->cm . "&action=report&iassignid=" . $this->activity->iassign_ilmid . "'>" . iassign_icons::insert('view_report') . ' ' . get_string('report', 'iassign') . "</a>";
+      $output .= '<td width=40% align="right">' . ' ' . $link_report . '</td>' . "\n";
       }
     else {
       // Get all previous/next solution sent by this student (present link to his last answer)
@@ -6124,18 +6585,18 @@ class activity {
         $link_next = "<a href='" . $url_next . "'>" . (iassign_icons::insert('next_student_activity')) . "</a>\n";
         }
 
-      $output .= '<td width=40% align="right">' . $link_previous . '&nbsp;&nbsp;&nbsp;' . $link_return . '&nbsp;&nbsp;&nbsp;' . $link_next . '</td>' . "\n";
+      $output .= '<td width=40% align="right">' . $link_previous . ' &nbsp; ' . $link_return . ' &nbsp; ' . $link_next . '</td>' . "\n";
       } // if (has_capability('mod/iassign:viewiassignall', $this->context, $USER->id) && ($iassign_statement_activity_item->type_iassign == 3))
     $output .= '</tr></table>' . "\n";
     $output .= '<table  width=100% >' . "\n";
     if ($this->activity->type_iassign > 1) {
       if ($this->activity->timeavailable)
-        $output .= '<tr><td width=50% align="left"> <strong>' . get_string('availabledate', 'iassign') . ':</strong>&nbsp;' . userdate($this->activity->timeavailable) . '</td>' . "\n";
+        $output .= '<tr><td width=50% align="left"> <strong>' . get_string('availabledate', 'iassign') . ':</strong> ' . userdate($this->activity->timeavailable) . '</td>' . "\n";
       if ($this->activity->timedue)
-        $output .= '<td width=50% align="left"><strong>' . get_string('duedate', 'iassign') . ':</strong>&nbsp;' . userdate($this->activity->timedue) . '</td>' . "\n";
+        $output .= '<td width=50% align="left"><strong>' . get_string('duedate', 'iassign') . ':</strong> ' . userdate($this->activity->timedue) . '</td>' . "\n";
       } // if ($iassign_statement_activity_item->type_iassign > 1)
     if ($status_iassign != "" && $status_iassign1 != "" && $status_iassign2 != "")
-      $output .= '<tr><td><font color="red">' . $status_iassign . '&nbsp;' . $status_iassign1 . '&nbsp;' . $status_iassign2 . '</font></td></tr>' . "\n";
+      $output .= '<tr><td><font color="red">' . $status_iassign . ' ' . $status_iassign1 . ' ' . $status_iassign2 . '</font></td></tr>' . "\n";
 
     $output .= '</table>' . "\n";
 
@@ -6163,13 +6624,30 @@ class ilm {
 
 
   /// Shows activity in iLM ($iassign_statement_activity_item{author_name, iassign_ilmid, file, ...})
-  //  @calledby view_iassign_current()
+  //  @calledby this->view_iassign_current() from 7 points, all calling ./ilm_handlers/html5.php:show_activity_in_ilm(.)
+  //  @calledby view_iassign_current() : print $OUTPUT->box($ilm->view_iLM($iassign_statement_activity_item, $student_answer, $enderecoPOST, true));
+  //  @calledby view_iassign_current() : print $ilm->view_iLM($iassign_statement_activity_item, $student_answer, $enderecoPOST, false);
+  //  @calledby view_iassign_current() : print $OUTPUT->box($ilm->view_iLM($iassign_statement_activity_item, $student_answer, $enderecoPOST, $loadTeacherActivity));
+  //  @calledby view_iassign_current() : $output .= $ilm->view_iLM($iassign_statement_activity_item, $student_answer, $enderecoPOST, true);
+  //  @calledby view_iassign_current() : $output .= $ilm->view_iLM($iassign_statement_activity_item, $student_answer, $enderecoPOST, true); 
+  //  @calledby view_iassign_current() : $output .= $ilm->view_iLM($iassign_statement_activity_item, $student_answer, $enderecoPOST, $loadTeacherActivity);
+  //  @calledby view_iassign_current() : $output = $ilm->view_iLM($iassign_statement_activity_item, $student_answer, $enderecoPOST, true);
   function view_iLM ($iassign_statement_activity_item, $student_answer, $enderecoPOST, $view_teacherfileversion) {
     global $USER, $CFG, $DB;
 
     $iassign_ilm = $DB->get_record('iassign_ilm', array('id' => $iassign_statement_activity_item->iassign_ilmid));
+    // $iassign_ilm = $DB->get_records_sql("SELECT * FROM {iassign_ilm} WHERE id=" . $iassign_statement_activity_item->iassign_ilmid);
 
-    // Faz a leitura do tipo de iLM e realiza a chamada à classe adequada
+    if (!$iassign_ilm) {
+      // Currently, the backup store the original iLM in table {iassign_ilm} what could result error in restored Moodle.
+      // In backup/restore, if the iLM does not exist in the restored Moodle, it is impossible to present the activity.
+      // The teacher could to associate the activity to another compatible iLM (other version).
+      print "The iLM (with id indicated) was not found! (" . $iassign_statement_activity_item->iassign_ilmid . ")<br/>\n";
+      print "Perhaps you could edit this activity associating it to another compatible iLM<br/>\n";
+      return "";
+      }
+
+    // Get the iLM type (Java or HTML) to provide a correct caller
     $typec = strtolower($iassign_ilm->type);
     require_once 'ilm_handlers/' . $typec . '.php';
 
@@ -6221,13 +6699,18 @@ class ilm_settings {
   //  In case of JAR it will prepare the tag "applet". In case of HTML5 will prepare an "iframe".
   //  @param int $ilm_id Id of iLM
   //  @param array $options An array with options for create dynamic tag html APPLET
-  //  @return string Return with a tag html APPLET created
+  //  @return string Return with a tag html to JavaScript (or Applet)
   static function build_ilm_tags ($ilm_id, $options = array()) {
     global $DB;
 
+    if (!isset($ilm_id) || $ilm_id<0) // security to avoid error: Exception - Attempt to assign property "type" on bool
+      return "";
+
     $iassign_ilm = $DB->get_record('iassign_ilm', array('id' => $ilm_id));
 
-    // Faz a leitura do tipo de iLM e realiza a chamada à classe adequada
+    // Read the iLM type: 'html5' or 'java'
+    if (!isset($iassign_ilm->type)) // avoid error "Deprecated: strtolower(): Passing null to parameter #1"
+      $iassign_ilm->type = "html5"; // default is HTML/JavaScript
     $typec = strtolower($iassign_ilm->type);
     require_once 'ilm_handlers/' . $typec . '.php';
     $retorno = $typec::build_ilm_tags($ilm_id, $options); // In 'ilm_handlers/html5.php' or 'ilm_handlers/java.php'
@@ -6270,11 +6753,11 @@ class ilm_settings {
   /// Function for get form variables for add, edit, or copy iLM
   //  This function is called to fill in the iLM data to the form
   //  The function 'edit_ilm(.)' bellow is responsible to process edited data
-  //  @calledby settings_ilm.php: On the first call $ilm_id is defined: the calling is necessary to fill in data to the form
+  //  @calledby settings_ilm.php: On the first call $ilm_id is defined: it is used to fill in with parent iLM data {iassign_ilm}
   //  @calledby settings_ilm.php: On the second call $ilm_id empty (however must be used)
   //  @see      settings_form.php
-  //  @see      locallib.php : static function copy_new_version_ilm ($param) : perform the data register (files and database)
-  //  @see      locallib.php : static function edit_ilm ($param,$itemid): perform the data register (files and database) in edition process
+  //  @see      locallib.php : static function copy_new_version_ilm($param) : perform the data register (files and database)
+  //  @see      locallib.php : static function edit_ilm($param,$itemid): perform the data register (files and database) in edition process
   //  @param int $ilm_id Id of iLM
   //  @param string $action String with the action
   //  @return object Return an object with forms variables
@@ -6316,7 +6799,6 @@ class ilm_settings {
       }
     elseif ($action == 'edit') { // static function add_edit_copy_ilm($ilm_id, $action)
       if ($iassign_ilm) {
-        //D echo "* entrou no iassign_ilm="; print_r($iassign_ilm); echo "<br/>\n"; //exit;
         $description = json_decode($iassign_ilm->description);
 
         $param->title = get_string('edit_ilm', 'iassign');
@@ -6333,6 +6815,7 @@ class ilm_settings {
         $param->editingbehavior = $iassign_ilm->editingbehavior;
 
         // If the iLM does not present curret language => Notice: Undefined property: stdClass::$en_us in...
+        //D try {
         if (!isset($description->{current_language()})) {
           if (isset($description->{"en_us"})) $param->description = $description->{"en_us"};
           else
@@ -6341,6 +6824,7 @@ class ilm_settings {
           }
         else
           $param->description = $description->{current_language()};
+        //D } catch (Exception $e) { $param->description = ""; } // avoid error in /lib/external/classes/external_api.php: invalid_parameter_exception thrown ?
 
         $param->description_lang = $iassign_ilm->description;
         $param->extension = $iassign_ilm->extension;
@@ -6366,9 +6850,10 @@ class ilm_settings {
       // @see ./settings_ilm.php: $param = ilm_settings::add_edit_copy_ilm($ilm_id, $action);
       // $iassign_ilm = $DB->get_record('iassign_ilm', array('id' => $ilm_id));
 
-      if (!$iassign_ilm) { // The second turn (form sended) reaches this point - Just in case (if the admin use back and forward in the browser)
-        print get_string('empty_file', 'iassign') . "?<br/>\n"; //TODO warning not to use back?
-        // echo "Sem dados<br/>"; exit;
+      if ($ilm_id==0 && !isset($mform)) { // The second turn (form sended) reaches this point - Just in case (if the admin use back and forward in the browser)
+        // Not necessary message: when data is sent, reaches this point with 0 and $mform null..., just return and let 'ilm_handlers/html5.php' process
+        // // if ($iassign_ilm)
+        // print get_string('empty_file', 'iassign') . "?<br/>\n"; //TODO warning not to use back?
         return;
         }
       $description = json_decode($iassign_ilm->description);
@@ -6385,8 +6870,7 @@ class ilm_settings {
         $param->ilm_type = $iassign_ilm->type;
         $param->url = $iassign_ilm->url;
         $param->description = $description->{current_language()};
-        $param->description_lang = $iassign_ilm->description; // JSON format: {"en":"Visual Interactive Programming on the Internet HTML5","pt_br":"Programação visual interativa na Internet"}
-        //D echo "locallib.php: add_edit_copy_ilm(...): param->description=" . $param->description . ", param->description_lang=". $param->description_lang . "<br/>";
+        $param->description_lang = $iassign_ilm->description; // JSON format: {"en":"Visual Interactive Programming on the Internet HTML5","pt_br":"Programac,a~o visual interativa na Internet"}
         $param->extension = $iassign_ilm->extension;
         $param->author = $USER->id;
         //D $param->file_jar = ''; // do not erase field 'file_jar'!
@@ -6448,173 +6932,73 @@ class ilm_settings {
     } // static function add_edit_copy_ilm($ilm_id, $action)
 
 
-  /// Function for save iLM file in moodledata
-  //  @param int $itemid Itemid of file save in draft (upload file)
-  //  @param int $ilm_id Id of iLM
-  //  @return string Return an string with ids of iLM files
-  static function new_file_ilm ($itemid, $iassign_ilm) {
-    global $CFG, $USER, $DB;
-
-    $return = null;
-    $file_jar = array();
-    $fs = get_file_storage(); // Get reference to all files in Moodle data
-    $contextuser = context_user::instance($USER->id);
-    $contextsystem = context_system::instance();
-    $files_ilm = $fs->get_area_files($contextuser->id, 'user', 'draft', $itemid);
-
-    if ($files_ilm) {
-
-      foreach ($files_ilm as $value) {
-        // CHECK IF file is HTML type
-        if ($iassign_ilm->type == 1) {
-          // Check if the file extension is ZIP
-          $ext = pathinfo($value->get_filename(), PATHINFO_EXTENSION);
-          // It is ZIP: copy it to the 'ilm_debug' and unpack it on directory 'ilm/'
-          if ((strtolower($ext) == 'zip')) {
-            // Coping...:
-            $destination = 'ilm_debug/' . $value->get_filename();
-            $value->copy_content_to($destination);
-
-            // Extracting content...:
-            $zip = new ZipArchive();
-            $extracted = './ilm';
-            $dir = "";
-            if ($zip->open($destination) === TRUE) {
-              $dir = './ilm/' . trim($zip->getNameIndex(0));
-              if (is_dir($dir)) {
-                $i = 1;
-                $previous = str_replace("/", "", $zip->getNameIndex(0));
-                while (file_exists('./ilm/' . $previous . "_" . $i)) {
-                  $i++;
-                  }
-                $name = $previous . "_" . $i;
-                $dir = './ilm/' . $name . "/";
-                $j = 0;
-                while ($item_name = $zip->getNameIndex($j)) {
-                  $zip->renameIndex($j, str_replace($previous, $name, $item_name));
-                  $j++;
-                  }
-                $zip->close();
-                }
-
-              $zip->open($destination);
-              $zip->extractTo($extracted);
-              $zip->close();
-
-              // After the extraction, remove it from DEBUG
-              unlink($destination);
-            } else { // Error trying to open destination...
-              // After the extraction error, also remove it from DEBUG
-              unlink($destination);
-              print_error('error_add_ilm_zip', 'iassign');
-              }
-
-            return $dir;
-            }
-          } // if ($iassign_ilm->type == 1)
-
-        if ($value->get_filename() != '.') {
-          $file_ilm = array(
-            'userid' => $USER->id,
-            'contextid' => $contextsystem->id,
-            'component' => 'mod_iassign',
-            'filearea' => 'ilm',
-            'itemid' => rand(1, 999999999),
-            'filepath' => '/iassign/ilm/' . iassign_utils::format_pathname($iassign_ilm->name) . '/' . iassign_utils::format_pathname($iassign_ilm->version) . '/',
-            'filename' => $value->get_filename());
-          $file_ilm = $fs->create_file_from_storedfile($file_ilm, $value);
-          array_push($file_jar, $file_ilm->get_id());
-          }
-        }
-
-      if (!empty($file_jar)) {
-        $return = implode(",", $file_jar);
-        $old_file_jar = explode(",", $iassign_ilm->file_jar);
-        foreach ($old_file_jar as $value) {
-          $file = $fs->get_file_by_id($value);
-          if ($file)
-            $fs->delete_area_files($contextsystem->id, 'mod_iassign', 'ilm', $file->get_itemid());
-          }
-        }
-      }
-        else // if ($files_ilm)
-      $return = $iassign_ilm->file_jar;
-
-    $delete_file = $fs->delete_area_files($contextuser->id, 'user', 'draft', $itemid);
-
-    return $return;
-    } // static function new_file_ilm($itemid, $iassign_ilm)
+//2023/05/30 
+// Removi funcao NAO mais usada: static function new_file_ilm ($itemid, $iassign_ilm)
+// Tambem removi homonima de './iassign/ilm_handlers/html5.php': static function new_file_ilm ($itemid, $fs, $contextuser, $contextsystem, $files_ilm) : 831/1172
+// Para : /home/leo/projetos/iMA/lms/itarefa/novo/removidos/locallib_html_2023_05_30.php
 
 
-  /// Function for save in database an new iLM
+  /// Function insert new iLM: it creates directory "mod/iassign/ilm/<iLM name>/<iLM version>" and register in {iassign_ilm}
+  //  Admin user in iLM manager interface (iassign/settings_ilm.php) clicks on the button "Add iLM"
+  //  fill the form (from 'settings_ilm.php') and send a ZIP file with the complete HTML5 package
+  //  @calledby ./iassign/settings_ilm.php: if ($action == 'add'): $retorno = ilm_settings::new_ilm($formdata->file);
   //  @param object $param An object with iLM params
-  static function new_ilm ($itemid) {
+  static function new_ilm ($formdata) {
     global $CFG, $USER, $OUTPUT;
 
-    // Verifica se existe algum XML anterior na pasta temp e o exclui
-    if (file_exists($CFG->dataroot . '/temp/' . 'ilm-application.xml')) {
-      unlink($CFG->dataroot . '/temp/' . 'ilm-application.xml');
-      }
+    //D Check if there is any previous ZIP file in Moodle data "temp" (if positive, remove it): MoodleData/temp
+    //D if (file_exists($CFG->dataroot . '/temp/' . 'ilm-application.xml')) {      unlink($CFG->dataroot . '/temp/' . 'ilm-application.xml');      }
+    $file_draft = $formdata->file;
 
-    $pathtemp = $CFG->dataroot . '/temp/';
-
+    $pathtemp = $CFG->dataroot . DIRECTORY_SEPARATOR . 'temp' . DIRECTORY_SEPARATOR;
     $contextuser = context_user::instance($USER->id);
 
     $fs = get_file_storage(); // Get reference to all files in Moodle data
     $zip = new zip_packer();
-    $files = $fs->get_directory_files($contextuser->id, 'user', 'draft', $itemid, '/');
+    $files = $fs->get_directory_files($contextuser->id, 'user', 'draft', $file_draft, '/');
     foreach ($files as $file) {
       if (!$file->is_directory())
         $files_extract = $zip->extract_to_pathname($file, $pathtemp);
       }
 
-    $application_xml = @simplexml_load_file($CFG->dataroot . '/temp/' . 'ilm-application.xml', null, LIBXML_NOCDATA);
+     // From './iassign/settings_ilm.php': $formdata = $mform->get_submitted_data();
+     $iassign_ilm_instance = $formdata;
+     // {iassign_ilm}.typ: $formdata->type : 0 = package JavaScript; 1 = package Java (JAR)
+     if ($formdata->type==1) $formdata->type = "Java";
+     else $formdata->type = "HTML5"; // default is "HTML5"
 
-    // Verifica se o pacote possui o XML
-    if (!$application_xml) {
-      print($OUTPUT->notification(get_string('error_xml_ilm', 'iassign'), 'notifyproblem'));
+    // Check if form sent all the necessary data to insert into table {iassign_ilm}
+    if (!$iassign_ilm_instance) {
+      // print($OUTPUT->notification(get_string('error_xml_ilm', 'iassign'), 'notifyproblem'));
+      print($OUTPUT->notification(get_string('error_add_ilm_zip', 'iassign'), 'notifyproblem')); // Error while extracting the content from iLM package file
       return;
-      } else {
+      }
+    else {
       $missing = "";
-      if (!isset($application_xml->name)) {
-        $missing .= "name";
-        }
-      if (!isset($application_xml->version)) {
-        $missing .= ", version";
-        }
-      if (!isset($application_xml->type)) {
-        $missing .= ", type";
-        }
-      if (!isset($application_xml->extension)) {
-        $missing .= ", extension";
-        }
-      if (!isset($application_xml->file_jar)) {
-        $missing .= ", file_jar";
-        }
-      if (!isset($application_xml->file_class)) {
-        $missing .= ", file_class";
-        }
-      if (!isset($application_xml->width)) {
-        $missing .= ", width";
-        }
-      if (!isset($application_xml->height)) {
-        $missing .= ", height";
-        }
-      if (!isset($application_xml->evaluate)) {
-        $missing .= ", evaluate";
-        }
+      if (!isset($iassign_ilm_instance->name)) { $missing .= "name"; }
+      if (!isset($iassign_ilm_instance->version)) { $missing .= ", version"; }
+      if (!isset($iassign_ilm_instance->type)) { $missing .= ", type"; }
+      if (!isset($iassign_ilm_instance->extension)) { $missing .= ", extension"; }
+      if (!isset($iassign_ilm_instance->file_jar)) { $missing .= ", file_jar"; }
+      if (!isset($iassign_ilm_instance->file_class)) { $missing .= ", file_class"; }
+      if (!isset($iassign_ilm_instance->width)) { $missing .= ", width"; }
+      if (!isset($iassign_ilm_instance->height)) { $missing .= ", height"; }
+      if (!isset($iassign_ilm_instance->evaluate)) { $missing .= ", evaluate"; }
       if (strlen($missing) > 2) {
-        print($OUTPUT->notification(get_string('error_xml_missing', 'iassign') . $missing . ".", 'notifyproblem'));
+        // print($OUTPUT->notification(get_string('error_xml_missing', 'iassign') . $missing . ".", 'notifyproblem'));
+        // ERROR: in selecting compacted file (zip) to be imported!
+        print($OUTPUT->notification(get_string('er_file_not_selected_to_import', 'iassign') . $missing . ".", 'notifyproblem'));
         return;
         }
       }
 
-    // Faz a leitura do tipo de iLM e realiza a chamada à classe adequada
-    $typec = strtolower($application_xml->type);
-    require_once 'ilm_handlers/' . $typec . '.php';
-    $retorno = $typec::new_ilm($itemid, $files_extract, $application_xml, $contextuser, $fs);
+    // Process form data using ./ilm_handlers/html5.php (or ./ilm_handlers/java.php):
+    $typec = strtolower($iassign_ilm_instance->type);
+
+    require_once 'ilm_handlers' . DIRECTORY_SEPARATOR . $typec . '.php';
+    $retorno = $typec::new_ilm($file_draft, $files_extract, $iassign_ilm_instance, $contextuser, $fs); // ./mod/iassign/ilm_handlers/html5.php
     return $retorno;
-    } // static function new_ilm($itemid)
+    } // static function new_ilm($file_draft, $formdata)
 
 
   /// Function for save in database an iLM edit
@@ -6630,7 +7014,7 @@ class ilm_settings {
 
     $iassign_t = $DB->get_record('iassign_ilm', array('id' => $param->id));
 
-    $pathtemp = $CFG->dataroot . '/temp/';
+    $pathtemp = $CFG->dataroot . DIRECTORY_SEPARATOR . 'temp' . DIRECTORY_SEPARATOR;
 
     $contextuser = context_user::instance($USER->id);
 
@@ -6646,19 +7030,22 @@ class ilm_settings {
     // Get the iLM type (HTML5 or Java) to call the correspondent updater
     $typec = strtolower($iassign_t->type);
 
-    require_once 'ilm_handlers/' . $typec . '.php';
+    require_once 'ilm_handlers' . DIRECTORY_SEPARATOR . $typec . '.php';
     $typec::edit_ilm($param, $itemid, $files_extract, $contextuser); // ilm_handlers/html5.php or ilm_handlers/java.php
-    }
+    } // static function edit_ilm($param, $itemid)
 
 
   /// Function for register the new iLM (in database and in the directory)
-  //  @see   settings_ilm.php : ilm_settings::copy_new_version_ilm($formdata)
+  //  Came from 'settings_ilm.php' with $action=='new_version' or $action == 'copy'
+  //  Interface: Administration > plugins > iAssign : after select the iLM and the option 'Add new iLM version'
+  //  @see      settings_form.php is extended by 'settings_ilm.php'
+  //  @calledby settings_ilm.php!ilm_settings::copy_new_version_ilm($formdata)
   //  @param object $param An object with iLM params
   static function copy_new_version_ilm ($param) {
     global $DB, $CFG, $USER;
     $itemid = $param->file;
 
-    $pathtemp = $CFG->dataroot . '/temp/';
+    $pathtemp = $CFG->dataroot . DIRECTORY_SEPARATOR . 'temp' . DIRECTORY_SEPARATOR; // in Moodle Data
     //D echo "locallib.php: copy_new_version_ilm(...): param->description=" . $param->description . ", param->description_lang=". $param->description_lang . "<br/>";
     //D echo "pathtemp=$pathtemp<br/>";
 
@@ -6668,20 +7055,21 @@ class ilm_settings {
     $zip = new zip_packer();
     $files = $fs->get_directory_files($contextuser->id, 'user', 'draft', $itemid, '/');
     $files_extract = null;
-    foreach ($files as $file) {
-      if (!$file->is_directory())
-        $files_extract = $zip->extract_to_pathname($file, $pathtemp);
+    foreach ($files as $one_file) {
+      if (!$one_file->is_directory())
+        $files_extract = $zip->extract_to_pathname($one_file, $pathtemp);
       }
 
-    // Faz a leitura do tipo de iLM e realiza a chamada à classe adequada
+    //D echo "locallib.php!copy_new_version_ilm(.): itemid=" . $itemid . ", ilm_id=" . $param->ilm_id . ", parent=" . $param->parent . "<br/>"; // . $type_ipz_zip . "<br/>";
+
+    // Get information of iLM parent
+    // $param->parent must be set!
     $iassign_t = $DB->get_record('iassign_ilm', array('id' => $param->parent));
+    $param->ilm_id = $param->parent; // original {iassign_ilm}.id
+
     $typec = strtolower($iassign_t->type);
-    require_once 'ilm_handlers/' . $typec . '.php';
-
-    //D echo "locallib.php: copy_new_version_ilm(...): antes -  param->description=" . $param->description . "<br/>";
-
+    require_once 'ilm_handlers' . DIRECTORY_SEPARATOR . $typec . '.php';
     $typec::copy_new_version_ilm($param, $files_extract); // ./mod/iassign/ilm_handlers/html5.php: in fact, here the new iLM is inserted
-
     } // static function copy_new_version_ilm($param)
 
 
@@ -6759,20 +7147,92 @@ class ilm_settings {
     } // static function default_ilm ($ilm_id)
 
 
-  /// Function for confirm delete iLM
+  /// Function to present to the user (tipically the Moodle Admin) the frame to confirm the intention of iLM remotion
+  //  @see      settings_ilm.php!$action=='delete' : after the Admin confirmation, 'settings_ilm.php' will be called again with 'delete' option (really erase iLM)
+  //  @see      locallib.php!delete_ilm($ilm_id) : called by "settings_ilm.php!$action=='delete'" that calls "ilm_handlers/html5.php!delete_ilm($ilm_id)"
+  //  @see      ilm_handlers/html5.php!delete_ilm($ilm_id) : called by "settings_ilm.php!$action=='delete'" to really erase the iLM
+  //  @calledby settings_ilm.php!$action=='confirm_delete_ilm' : $delete_ilm = ilm_settings::confirm_delete_ilm($ilm_id, $ilm_parent);
   //  @param int $ilm_id Id of iLM
   //  @param int $ilm_parent Id of parent iLM
-  //  @return string Return with an string for create delete page confirmation
+  //  @return string Return with an string to create delete page confirmation
   static function confirm_delete_ilm ($ilm_id, $ilm_parent) {
-    global $OUTPUT, $DB;
+    global $OUTPUT, $DB, $USER;
 
+//D echo "locallib.php!confirm_delete_ilm(.): (1) ilm_id=" . $ilm_id . ", ilm_parent="; print_r($ilm_parent); echo "<br/>\n"; //exit; //2025/04/11 leo
     $iassign_ilm = $DB->get_record('iassign_ilm', array('id' => $ilm_id));
+    $msg = "";
+    // Verify if there are {iassign_statement} or {iassign_submission} associated to this iLM
+    // in this case, launch a message to inform Admin of this problem
+    if ($iassign_ilm) { // there is this iLM with ID=$ilm_id
+//D echo "locallib.php!confirm_delete_ilm(.): (2) ilm_id=" . $ilm_id . ", existe este iLM<br/>\n"; // exit; //2025/04/11 leo
+      // Attention, "./lib/dml/moodle_database.php ! public abstract function get_records_sql($sql, array $params=null, $limitfrom=0, $limitnum=0)"
+      // return a single element considering the first field, so we need to use {iassign_submission}.id (not {iassign_statement}.id))
+      $str_query = "SELECT iasubm.id AS iasub_id, iastat.id FROM {iassign_statement} AS iastat, {iassign_submission} AS iasubm" .
+        " WHERE iastat.iassign_ilmid=" . $ilm_id . " AND iastat.id=iasubm.iassign_statementid"; //
+      $tmp_list_all_iassign_statement_subm = $DB->get_records_sql($str_query); // get array of stdClass (must be only one element)
+      $num_is = count($tmp_list_all_iassign_statement_subm);
+      if ($num_is>0) {
+        $param1 = new stdClass(); $param1->num = $num_is; $param1->id = $ilm_id;
+        // If the Admin remove this iLM its activities will became orphans!
+        $msg .= get_string('confirm_del_ilm_sure1', 'iassign', $param1); // This iLM has {$num_is} submissions to its activities! See its ID and number of submissions bellow:
+        $last_iassign_id = -1; // to find different {iassign}
+        $count_ia = 0;
+        $count_subm = 0;
+        foreach ($tmp_list_all_iassign_statement_subm as $item) {
+          $count_subm++; // new submission to the last {iassign}.id
+          $iassign_id = $item->id; // {iassign}.id
+          if ($iassign_id != $last_iassign_id) { // new {iassign}.id, close the last one
+            if ($last_iassign_id!=-1) { // it is not the first
+              $url = "view.php?userid_iassign=" . $USER->id . "&action=view&iassign_current=" . $iassign_id;
+              // Click to check this activity (id,#submissions) - you will need to change its iLM
+              $msg .= "<a href='" . $url . "' title='" . get_string('confirm_del_ilm_sure2', 'iassign') . "' target='_blank'>" .
+                $iassign_id . " (" . $count_subm . ")</a> ";
+              }
+            $count_ia++;
+            if ($count_ia>20) {
+              break; // present at most 20
+              }
+            $last_iassign_id = $iassign_id; // the new identified activity
+            $count_subm = 1; // first submission to the new identified activity
+            }
+          }
+        // the last {iassign}.id was not registered
+        $url = "view.php?userid_iassign=" . $USER->id . "&action=view&iassign_current=" . $iassign_id;
+        $msg .= "<a href='" . $url . "' title='" . get_string('confirm_del_ilm_sure2', 'iassign') . "' target='_blank'>" .
+          $iassign_id . " (" . $count_subm . ")</a> ";
+        if ($count_ia>20) $msg .= "...";
+        $msg .= "<br/>\n";
+        } // if ($num_is>0)
+      else { // Despite the existence of activities with this iLM they haven't any associated submission!
+//D echo "locallib.php!confirm_delete_ilm(.): (3) ilm_id=" . $ilm_id . ", OK, NAO existe submissoes com este iLM<br/>ilm_parent=" . $ilm_parent . "<br/>\n"; //exit; //2025/04/11 leo
+        $str_query = "SELECT id,name FROM {iassign_statement} WHERE iassign_ilmid=" . $ilm_id . ""; //
+        $tmp_list_all_iassign_statement = $DB->get_records_sql($str_query); // get array of stdClass (must be only one element)
+        $num_is = count($tmp_list_all_iassign_statement);
+        $param1 = new stdClass(); $param1->num = $num_is; $param1->id = $ilm_id;
+        // 'confirm_del_ilm_sure3' = 'This iLM has {$a} activities! Before decide to remove it, register their ID:'
+        $msg .= get_string('confirm_del_ilm_sure3', 'iassign', $param1);
+        foreach ($tmp_list_all_iassign_statement as $item) {
+          $url = "view.php?userid_iassign=" . $USER->id . "&action=view&iassign_current=" . $item->id;
+          $msg .= "<a href='" . $url . "' title='Click to check this activity (id) - you will need to change its iLM' target='_blank'>" . $item->id . " </a> ";
+          }
+        }
+      } // if ($iassign_ilm) // there is this iLM with ID=$ilm_id
+    else { // security
+      // $string['error_confirms_ilm']             = 'Error: iLM not registered in the database. Inform the system administrator.';
+      print($OUTPUT->notification(get_string('error_remove_ilm_inexist', 'iassign'), 'notifyproblem')); // Error: the given iLM (ID) does not exist
+      return;
+      }
 
     $optionsno = new moodle_url('/admin/settings.php', array('section' => 'modsettingiassign', 'action' => 'config', 'ilm_id' => $ilm_parent));
+    // $optionsyes = new moodle_url('/mod/iassign/settings_ilm.php', array('action' => 'delete', 'ilm_id' => $ilm_id, 'ilm_parent' => $ilm_parent));
     $optionsyes = new moodle_url('/mod/iassign/settings_ilm.php', array('action' => 'delete', 'ilm_id' => $ilm_id, 'ilm_parent' => $ilm_parent));
 
-    return $OUTPUT->confirm(get_string('confirm_delete_ilm', 'iassign', $iassign_ilm->name . ' ' . $iassign_ilm->version), $optionsyes, $optionsno);
-    }
+    $msg .= "<br/>" . get_string('confirm_del_ilm', 'iassign', $iassign_ilm->name . ' ' . $iassign_ilm->version);
+
+    $answer = $OUTPUT->confirm($msg, $optionsyes, $optionsno); // return to "settings_ilm.php!$action=='confirm_delete_ilm'" message
+//D echo "locallib.php!confirm_delete_ilm(.): ilm_id=" . $ilm_id . ", answer="; print_r($answer); echo "<br/>\n"; //exit; //2025/04/11 leo
+    return $answer;
+    } // static function confirm_delete_ilm($ilm_id, $ilm_parent)
 
 
   /// Function for delete directory where the iLM is allocated.
@@ -6783,58 +7243,63 @@ class ilm_settings {
       $dirPath .= '/';
       }
     $files = glob($dirPath . '*', GLOB_MARK);
-    foreach ($files as $file) {
-      if (is_dir($file)) {
-        ilm_settings::delete_dir($file);
+    foreach ($files as $one_file) {
+      if (is_dir($one_file)) {
+        ilm_settings::delete_dir($one_file);
         } else {
-        unlink($file);
+        unlink($one_file);
         }
       }
     rmdir($dirPath);
     }
 
-  /// Function for delete iLM
-  //  @param int $ilm_id Id of iLM
-  //  @return int Return Id of parent iLM
+
+  /// Function to provide the iLM removal
+  /// After Admin confirm his intention to remove the iLM, reaches this function
+  //  @see       ilm_handlers/html5.php!delete_ilm($ilm_id) : to really erase the iLM
+  //  @calledy   settings_ilm.php!$action=='delete' : $parent = ilm_settings::delete_ilm($ilm_id);
+  //  @param int $ilm_id is the iLM ID     ({iassign_ilm}.id)
+  //  @return int Return ID of parent iLM  ({iassign_ilm}.id)
   static function delete_ilm ($ilm_id) {
     global $DB;
-
+    //D echo "locallib.php!delete_ilm(.): ilm_id=" . $ilm_id . "<br/>\n"; //exit; //2025/04/11 leo
     $iassign_ilm = $DB->get_record('iassign_ilm', array('id' => $ilm_id));
+    //D echo "locallib.php!delete_ilm(.): ilm_id=" . $ilm_id . ", type=" . $iassign_ilm->type . "<br/>\n"; //exit; //2025/04/11 leo
 
-    // Faz a leitura do tipo de iLM e realiza a chamada à classe adequada
+    // Get the iLM type ({iassign_ilm}.type) to call the correct function that really erase the iLM (from DataBase and from ./mod/iassin/ilm/ directory)
     $typec = strtolower($iassign_ilm->type);
-    require_once 'ilm_handlers/' . $typec . '.php';
-    $retorno = $typec::delete_ilm($ilm_id);
-    return $retorno;
+    require_once 'ilm_handlers' . DIRECTORY_SEPARATOR . $typec . '.php';
+    $return_ilm_parent_id = $typec::delete_ilm($ilm_id); // $typec=="html5" => ilm_handlers/html5.php
+    return $return_ilm_parent_id;
     }
 
 
-  /// Function to export iLM package (ZIP file), eventually to install in other Moodle
+  /// Function to export iLM package (ZIP file), eventually to install in other iAssign/Moodle
+  //  @calledby settings.php : if ($action == 'export') ilm_settings::export_ilm($ilm_id);
   //  @param int $ilm_id Id of iLM
   static function export_ilm ($ilm_id) {
-
     global $DB;
-
     $iassign_ilm = $DB->get_record('iassign_ilm', array('id' => $ilm_id));
     if (!$iassign_ilm) return; // security debug...
 
     // Get the iLM type ("HTML5" or "Java") and call the correspondent function in 'ilm_handlers'
     $typec = strtolower($iassign_ilm->type);
     if (!$typec) $typec = "html5"; // security debug...
-    require_once 'ilm_handlers/' . $typec . '.php';
+    require_once 'ilm_handlers' . DIRECTORY_SEPARATOR . $typec . '.php'; // prepare correct handler (now Java or HTML5)
     $typec::export_ilm($ilm_id);
     } // static function export_ilm($ilm_id)
 
 
+  // REMOVER NAO e' chamada! ilm_settings::export_update_ilm(.)
   //TODO iLM_HTML5 :: //MOOC 2016
-  //  Function to export iLM package descriptor for allow online update. //TODO a ser usado onde? como?
+  //  Function to export iLM package descriptor (it allows online update)
   //  @param int $ilm_id Id of iLM
   static function export_update_ilm ($ilm_id) {
     global $DB, $CFG;
 
     $iassign_ilm = $DB->get_record('iassign_ilm', array('id' => $ilm_id));
 
-    $xml_filename = $CFG->dataroot . '/temp/ilm-upgrade_' . iassign_utils::format_pathname($iassign_ilm->name) . '.xml';
+    $xml_filename = $CFG->dataroot . DIRECTORY_SEPARATOR . 'temp' . DIRECTORY_SEPARATOR . 'ilm-upgrade_' . iassign_utils::format_pathname($iassign_ilm->name) . '.xml';
     $zip_filename = 'ilm-' . iassign_utils::format_pathname($iassign_ilm->name . '-v' . $iassign_ilm->version) . '.ipz';
 
     $upgrade_descriptor = '<?xml version="1.0" encoding="utf-8"?>' . "\n";
@@ -6860,36 +7325,44 @@ class ilm_settings {
     } // static function export_update_ilm($ilm_id) //MOOC 2016
 
 
+  // REMOVER? 
+  //   ilm_settings::save_ilm_by_xml(.)
+  //   Codigo equivalente em: ./mod/iassign/ilm_handlers/html5.php!save_ilm_by_xml($str_from, $application_xml, $files_extract)
+  //
+  //TODO Perhaps add param. "$ilm_id" to {files}.itemid <- $ilm_id ???
   /// Function for save iLM from XML descriptor
+  //  Inside: class ilm_settings
+  //  @calledby static function upgrade_ilm($ilm_id) : $file_jar = self::save_ilm_by_xml($ilm_id, $application_xml, $files_extract);
   //  @param array $application_xml Data of XML descriptor
   //  @param array $files_extract Filenames of extract files
   //  @return array Return an array content id of JAR files
-  static function save_ilm_by_xml ($application_xml, $files_extract) {
+  static function save_ilm_by_xml ($parent_ilm_id, $application_xml, $files_extract) {
     global $CFG, $USER;
 
     // Tratamento diferenciado se for do tipo HTML5:
     $source = "";
-    $diretorio = "";
+    $directory = "";
+    $df = DIRECTORY_SEPARATOR;
     if (strtolower($application_xml->type) == 'html5') {
       $i = 0;
       foreach ($files_extract as $key => $value) {
-        $file = $CFG->dataroot . '/temp/' . $key;
-        // Verifica se já existe a pasta no diretório dos iLM:
+        $file = $CFG->dataroot . $df . 'temp' . $df . $key;
+        // Check the previous existence of the directory (to iLM):
         if ($i == 0) {
           $source = $file;
-          if (file_exists("ilm/" . basename($file))) {
+          if (file_exists("ilm" . $df . basename($file))) {
             $j = 1;
-            while (file_exists('ilm/' . basename($file) . "_" . $j)) {
-                $j++;
+            while (file_exists('ilm' . $df . basename($file) . "_" . $j)) {
+              $j++;
               }
-            $diretorio = 'ilm/' . basename($file) . "_" . $j;
-            // mkdir($diretorio, 0777, true);
-            mkdir($diretorio, 0755, true); // permissions: drwxr-xr-x
+            $directory = 'ilm' . $df . basename($file) . "_" . $j;
+            // mkdir($directory, 0777, true);
+            mkdir($directory, 0755, true); // permissions: drwxr-xr-x
             }
           else {
-            $diretorio = 'ilm/' . basename($file);
-            // mkdir($diretorio, 0777, true);
-            mkdir($diretorio, 0755, true);
+            $directory = 'ilm' . $df . basename($file);
+            // mkdir($directory, 0777, true);
+            mkdir($directory, 0755, true);
             }
           break;
           }
@@ -6898,15 +7371,15 @@ class ilm_settings {
 
       foreach ($iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($source, RecursiveDirectoryIterator::SKIP_DOTS), RecursiveIteratorIterator::SELF_FIRST) as $item) {
         if ($item->isDir()) {
-          mkdir($diretorio . DIRECTORY_SEPARATOR . $iterator->getSubPathName(), 0755, true);
+          mkdir($directory . $df . $iterator->getSubPathName(), 0755, true);
           }
         else {
-          copy($item, $diretorio . DIRECTORY_SEPARATOR . $iterator->getSubPathName());
+          copy($item, $directory . $df . $iterator->getSubPathName());
           }
         }
 
       ilm_settings::delete_dir($source);
-      return "./" . $diretorio;
+      return "." . $df . $directory;
       }
 
     $fs = get_file_storage(); // Get reference to all files in Moodle data
@@ -6915,76 +7388,91 @@ class ilm_settings {
     $contextsystem = context_system::instance();
 
     foreach ($files_ilm as $value) {
+      //TODO Sobre {files}.itemid: NAO existe no {iassign_ilm} campo para guardar {files}.itemid, entao usar 'itemid = {iassign_ilm}.id'
       $file_ilm = array(
         'userid' => $USER->id,
         'contextid' => $contextsystem->id,
         'component' => 'mod_iassign',
         'filearea' => 'ilm',
-        'itemid' => rand(1, 999999999),
-        'filepath' => '/iassign/ilm/' . iassign_utils::format_pathname($application_xml->name) . '/' . iassign_utils::format_pathname($application_xml->version) . '/',
+        'itemid' => $parent_ilm_id, //2023 rand(1, 999999999), //2023 added param. "$ilm_id" to {files}.itemid <- $ilm_id
+        'filepath' => $df . 'iassign' . $df . 'ilm' . $df . iassign_utils::format_pathname($application_xml->name) . $df . iassign_utils::format_pathname($application_xml->version) . $df,
         'filename' => $value);
 
-      $file_ilm = $fs->create_file_from_pathname($file_ilm, $CFG->dataroot . '/temp/' . $value);
+      $file_ilm = $fs->create_file_from_pathname($file_ilm, $CFG->dataroot . $df . 'temp' . $df . $value);
 
-      array_push($file_jar, $file_ilm->get_id());
+      array_push($file_jar, $file_ilm->get_id()); //TODO: must be reviewed! {iassign_ilm}.file_jar as array() of int???
       }
 
     foreach ($files_extract as $key => $value) {
-      $file = $CFG->dataroot . '/temp/' . $key;
+      $file = $CFG->dataroot . $df . 'temp' . $df . $key; // in Moodle Data
       if (file_exists($file))
         unlink($file);
       }
-    return $file_jar;
-    } // static function save_ilm_by_xml($application_xml, $files_extract)
+    return $file_jar; // return array() with {files}.id of each created file in Moodle Data
+    } // static function save_ilm_by_xml($parent_ilm_id, $application_xml, $files_extract)
 
 
-  /// Function for import the iLM from an package
+  /// Function to import the iLM from a package IPZ
+  //  @see      https://www.matematica.br/ia/about_ilm-application.html
+  //  @calledby iassign/settings_ilm.php: if ($action == 'import'): $retorno = ilm_settings::import_ilm($formdata->file);
   //  @param int $itemid Itemid of zip file
   static function import_ilm ($itemid) {
     global $CFG, $USER, $OUTPUT;
+    $df = DIRECTORY_SEPARATOR; // universal separator
 
-    // Verifica se existe algum XML anterior na pasta temp e o exclui
-    if (file_exists($CFG->dataroot . '/temp/' . 'ilm-application.xml')) {
-      unlink($CFG->dataroot . '/temp/' . 'ilm-application.xml');
+    // Verify if is remaining an old 'ilm-application.xml' in temp directory, in this case remove it
+    if (file_exists($CFG->dataroot . $df . 'temp' . $df . 'ilm-application.xml')) {
+      unlink($CFG->dataroot . $df . 'temp' . $df . 'ilm-application.xml');
       }
-
-    $pathtemp = $CFG->dataroot . '/temp/';
-
+    $pathtemp = $CFG->dataroot . $df . 'temp' . $df;
     $contextuser = context_user::instance($USER->id);
 
     $fs = get_file_storage(); // Get reference to all files in Moodle data
     $zip = new zip_packer();
-    $files = $fs->get_directory_files($contextuser->id, 'user', 'draft', $itemid, '/');
-    foreach ($files as $file) {
-      if (!$file->is_directory())
-        $files_extract = $zip->extract_to_pathname($file, $pathtemp);
+    $files = $fs->get_directory_files($contextuser->id, 'user', 'draft', $itemid, $df);
+    foreach ($files as $one_file) {
+      if (!$one_file->is_directory()) {
+        $files_extract = $zip->extract_to_pathname($one_file, $pathtemp);
+        break;
+        }
       }
 
-    $application_xml = @simplexml_load_file($CFG->dataroot . '/temp/' . 'ilm-application.xml', null, LIBXML_NOCDATA);
+    //D $end_arquivo = $CFG->dataroot . '/temp/' . 'ilm-application.xml';
+    //D echo "locallib.php!import_ilm(.): itemid=" . $itemid . "<br/>end_arquivo=" . $end_arquivo . "<br/>\n";
+    //D $myfile = fopen($end_arquivo, "r") or die("Unable to open file!");
+    //D echo "<pre>" . fread($myfile,filesize($end_arquivo)) . "</pre><br\>\n";
+    //D fclose($myfile);
+
+    // /var/data/saw_moodle-data/temp/...
+    $application_xml = @simplexml_load_file($CFG->dataroot . $df . 'temp' . $df . 'ilm-application.xml', null, LIBXML_NOCDATA); // PHP 'simplexml_load_file(.)' interprets an XML file into an object 
+    //D echo "locallib.php!import_ilm(itemid): itemid=" . $itemid . "<br/>\napplication_xml="; print_r($application_xml); echo "<br/>-----<br/>\n"; //2023/05/08
+    // $application_xml->description->asXML()
 
     // Verifica se o pacote possui o XML
     if (!$application_xml) {
+      //D- echo "locallib.php!import_ilm(itemid): erro !application_xml<br/>\n"; //D-
       print($OUTPUT->notification(get_string('error_xml_ilm', 'iassign'), 'notifyproblem'));
       return;
-    } else {
+    } else { // if (!$application_xml)
+      //D- echo "locallib.php!import_ilm(itemid): NAO entrou no !application_xml<br/>\n"; //D-
       $missing = "";
       if (!isset($application_xml->name)) {
-        $missing .= "name";
+        $missing .= "name"; // {iassign_ilm}.name has at most 20 characters
         }
       if (!isset($application_xml->version)) {
         $missing .= ", version";
         }
       if (!isset($application_xml->type)) {
-        $missing .= ", type";
+        $missing .= ", type"; // {iassign_ilm}.type must be "Java" or "HTML5"
         }
       if (!isset($application_xml->extension)) {
         $missing .= ", extension";
         }
       if (!isset($application_xml->file_jar)) {
-        $missing .= ", file_jar";
+        $missing .= ", file_jar"; // {iassign_ilm}.file_jar the base name directory under ./mod/iassign/ilm/<iLM name>/<iLM version>/<base name dir>
         }
       if (!isset($application_xml->file_class)) {
-        $missing .= ", file_class";
+        $missing .= ", file_class"; // {iassign_ilm}.file_class is the iLM starting point (to JS could be "index.html", to JAR like "IGeomApplet.class")
         }
       if (!isset($application_xml->width)) {
         $missing .= ", width";
@@ -6999,12 +7487,17 @@ class ilm_settings {
         print($OUTPUT->notification(get_string('error_xml_missing', 'iassign') . $missing . ".", 'notifyproblem'));
         return;
         }
-      }
+      } // else if (!$application_xml)
 
-    // Faz a leitura do tipo de iLM e realiza a chamada à classe adequada
+    // Get the iLM type and calls the correct handler in ./mod/iassign/ilm_handlers/
+    // From the IPZ package, 'import_ilm(.)' will create the directory ./mod/iassign/ilm/<iLM name>/<iLM version>/<base_name>
+    // and using files and meta-data in 'ilm-application.xml' will insert iLM data into {iassign_ilm} table
     $typec = strtolower($application_xml->type);
-    require_once 'ilm_handlers/' . $typec . '.php';
-    $typec::import_ilm($itemid, $files_extract, $application_xml, $contextuser, $fs);
+    //D- echo "locallib.php!import_ilm(itemid): typec=" . $typec . "<br/>\napplication_xml=|"; print_r($application_xml); echo "|<br/>\n"; exit;
+
+    require_once 'ilm_handlers' . $df . $typec . '.php';
+
+    $typec::import_ilm($itemid, $files_extract, $application_xml, $contextuser, $fs); // ./mod/iassign/ilm_handlers/html5.php: insert in table {iassign_ilm}
     } // static function import_ilm($itemid)
 
 
@@ -7015,40 +7508,39 @@ class ilm_settings {
 
     $iassign_ilm = $DB->get_records('iassign_ilm', array("enable" => 1));
 
-    $str = '';
+    $str = "\n";
     $str .= '<table id="outlinetable" cellpadding="5" width="100%" >' . "\n";
-    $str .= '<tr><td align=right><input type=button value="' . get_string('close', 'iassign') . '"  onclick="javascript:window.close ();"></td></tr>';
+    $str .= '<tr><td align=right><input type=button value="' . get_string('close', 'iassign') . '"  onclick="javascript:window.close ();"></td></tr>' . "\n";
 
     if ($iassign_ilm) {
       foreach ($iassign_ilm as $ilm) {
-
         $url_view = new moodle_url('/mod/iassign/settings_ilm.php', array('action' => 'view', 'ilm_id' => $ilm->id));
         $link_view = $OUTPUT->action_link($url_view, iassign_icons::insert('view_ilm') . ' ' . get_string('read_more', 'iassign'));
 
         $str .= '<tr><td>';
         $str .= '<table class="generaltable boxaligncenter" width="100%">';
-
         $str .= '<tr>';
-        $str .= '<td class=\'cell c0 actvity\' width=40%><strong>' . get_string('name_ilm', 'iassign') . ':</strong>&nbsp;' . $ilm->name . '</td>' . "\n";
-        $str .= '<td><strong>' . get_string('version_ilm', 'iassign') . ':</strong>&nbsp;' . $ilm->version . '</td>' . "\n";
+        $str .= '<td class=\'cell c0 actvity\' width=40%><strong>' . get_string('name_ilm', 'iassign') . ':</strong> ' . $ilm->name . '</td>' . "\n";
+        $str .= '<td><strong>' . get_string('version_ilm', 'iassign') . ':</strong> ' . $ilm->version . '</td>' . "\n";
         $str .= '<td align=right>' . $link_view . '</td>' . "\n";
         $str .= '</tr>';
         $str .= '<tr><td colspan=3>' . iassign_language::get_description_lang(current_language(), $ilm->description) . '</td></tr>';
         $str .= '<tr><td colspan=3><a href="' . $ilm->url . '">' . $ilm->url . '</a></td></tr>';
-
-        $str .= '</table>';
-        $str .= '</td></tr>';
+        $str .= "</table>\n";
+        $str .= "</td></tr>\n";
         }
       }
-    $str .= '</table>';
-
+    $str .= "</table>\n";
     return $str;
     }
 
-  /// Function for download and install an upgrade of an iLM
+
+  /// Function to download and install an upgrade of some iLM
+  //  @calledby settings_ilm.php: $ilm = ilm_settings::upgrade_ilm($ilm_id);
   //  @param int $ilm_id Id of iLM
   static function upgrade_ilm ($ilm_id) {
     global $DB, $CFG, $USER;
+    $df = DIRECTORY_SEPARATOR; // universal separator
 
     $iassign_ilm = $DB->get_record('iassign_ilm', array('id' => $ilm_id));
 
@@ -7056,12 +7548,14 @@ class ilm_settings {
 
     $update_xml = @simplexml_load_file($upgrade_file, null, LIBXML_NOCDATA);
 
-    $result = file_put_contents($CFG->dataroot . '/temp/' . $update_xml->file, fopen($iassign_ilm->url . $update_xml->file, 'r'));
+    $result = file_put_contents($CFG->dataroot . $df . 'temp' . $df . $update_xml->file, fopen($iassign_ilm->url . $update_xml->file, 'r'));
+    //D echo "locallib.php!upgrade_ilm(" . $ilm_id . "): aqui!"; // exit; //2023
+    // class ilm_settings : function build_ilm_tags ($ilm_id, $options=array()): 6545/9615 ; $typec::build_ilm_tags(...)
 
     if (!$result)
       print_error('error_upgrade_ilm', 'iassign');
     else {
-      $zip_filename = $CFG->dataroot . '/temp/' . $update_xml->file;
+      $zip_filename = $CFG->dataroot . $df . 'temp' . $df . $update_xml->file;
       $extension = explode(".", $zip_filename);
       if ($extension[count($extension) - 1] != 'ipz') {
         print($OUTPUT->notification(get_string('error_upload_ilm', 'iassign'), 'notifyproblem'));
@@ -7072,12 +7566,15 @@ class ilm_settings {
       $contextuser = context_user::instance($USER->id);
       $files_extract = $zip->extract_to_pathname($zip_filename, $CFG->dataroot . '/temp/');
 
-      $application_xml = @simplexml_load_file($CFG->dataroot . '/temp/' . 'ilm-application.xml', null, LIBXML_NOCDATA);
+      $application_xml = @simplexml_load_file($CFG->dataroot . $df . 'temp' . $df . 'ilm-application.xml', null, LIBXML_NOCDATA);
       $description_str = htmlentities(str_replace(array('<description>', '</description>'), array('', ''), $application_xml->description->asXML()));
 
-      $file_jar = self::save_ilm_by_xml($application_xml, $files_extract);
+      // Attention: we have another function with the same name in "ilm_handers/", there
+      // to create directory "./mod/iassign/ilm/<iLM name>/<iLM version>/<base_name>"
+      // The return is array() with {files}.id of each created file
+      $file_jar = self::save_ilm_by_xml($ilm_id, $application_xml, $files_extract); //2023 added param. "$ilm_id" to {files}.itemid <- $ilm_id
 
-      if (file_exists($zip_filename))
+      if (file_exists($zip_filename)) // unzip the IPZ package
         unlink($zip_filename);
 
       if (empty($file_jar)) {
@@ -7086,23 +7583,24 @@ class ilm_settings {
         //xx print_error('error_add_ilm', 'iassign');
         }
       else {
+        //TODO: where is the update('iassign_ilm', $newentry)???
+        $time_now = time();
         $newentry = new stdClass();
         $newentry->name = (String) $application_xml->name;
         $newentry->version = (String) $application_xml->version;
         $newentry->url = (String) $application_xml->url;
         $newentry->description = $description_str;
         $newentry->extension = strtolower((String) $application_xml->extension);
-        $newentry->file_jar = implode(",", $file_jar);
+        $newentry->file_jar = implode(",", $file_jar); //TODO Must be reviewed, {iassign_ilm}.file_jar must be directory name
         $newentry->file_class = (String) $application_xml->file_class;
         $newentry->width = (String) $application_xml->width;
         $newentry->height = (String) $application_xml->height;
         $newentry->enable = 0;
-        $newentry->timemodified = time();
+        $newentry->timemodified = $time_now;
         $newentry->author = $USER->id;
-        $newentry->timecreated = time();
+        $newentry->timecreated = $time_now;
         $newentry->evaluate = (String) $application_xml->evaluate;
         $newentry->parent = $ilm_id;
-
         }
       }
 
@@ -7125,9 +7623,9 @@ class ilm_settings {
 
     // Get the iLM type and calls its correspondent handler ('Java' or 'HTML5')
     $typec = strtolower($iassign_ilm->type);
-    require_once 'ilm_handlers/' . $typec . '.php';
-    $retorno = $typec::view_ilm($ilmid, $from);
-    return $retorno;
+    require_once 'ilm_handlers' . DIRECTORY_SEPARATOR . $typec . '.php';
+    $return_html_str = $typec::view_ilm($ilmid, $from); // get the string with HTML code to present the iLM
+    return $return_html_str;
     }
 
 
@@ -7480,7 +7978,7 @@ class ilm_manager {
       $PAGE->set_title($title);
       $PAGE->set_heading($title); // insert title above the navigation bar
       print $OUTPUT->header();
-      //print $OUTPUT->heading("&nbsp;&nbsp;" . $title); // insert title below the navigation bar
+      //print $OUTPUT->heading("  " . $title); // insert title below the navigation bar
 
       print $output;
 
@@ -7594,7 +8092,7 @@ class ilm_manager {
       $PAGE->set_title($title);
       $PAGE->set_heading($title); // insert title above the navigation bar
       print $OUTPUT->header();
-      //print $OUTPUT->heading("&nbsp;&nbsp;" . $title); // insert title below the navigation bar
+      //print $OUTPUT->heading("  " . $title); // insert title below the navigation bar
       print $output;
       print $OUTPUT->footer();
       } // else if ($stringArchiveContent != NULL)
@@ -7619,7 +8117,7 @@ class ilm_manager {
       'component' => 'mod_iassign', // usually = table name
       'filearea' => 'activity', // usually = table name
       'itemid' => 0, // usually = ID of row in table
-      'filepath' => '/', // any path beginning and ending whith '/'
+      'filepath' => '/', // any path beginning and ending with '/'
       'userid' => $USER->id,
       'author' => $USER->firstname . ' ' . $USER->lastname, 'license' => 'allrightsreserved', // allrightsreserved
       'filename' => $filename); // any filename
@@ -7776,7 +8274,7 @@ class ilm_manager {
       'author' => $USER->firstname . ' ' . $USER->lastname, 'license' => 'allrightsreserved', // allrightsreserved
       'timecreated' => $file->get_timecreated(), 'filename' => $filename); // any filename
 
-    $newfile = $fs->create_file_from_string($fileinfo, $file->get_content());
+    $newfile_fs = $fs->create_file_from_string($fileinfo, $file->get_content());
 
     redirect(new moodle_url($this->url . "&dirid=" . $this->get_dir_ilm('dirid') . "&ilmid=" . $ilmid));
     die();
@@ -7796,7 +8294,6 @@ class ilm_manager {
 
     //MOOC2014 redirect(new moodle_url($this->url . "&dirid=" . $dir_parent . "&ilmid=$ilmid"));
     redirect(new moodle_url($this->url . '&dirid=' . $this->get_dir_ilm('dirid') . '&ilmid=' . $ilmid));
-    //D echo "locallib.php: rename_file_ilm; ilmid=$ilmid, dirid=" . $this->get_dir_ilm('dirid') . "<br/>\n"; //
     die();
     }
 
@@ -7851,21 +8348,17 @@ class ilm_manager {
     //TODO: then, I changed '/iassign_filter/filter.php' (functions 'filter(...) to avoid 'SOH_ADD' if 'originalformat=0'
     $ilm_name = substr(strtolower($iassign_ilm->name), 0, 6);
 
-    if ($ilm_name != "ivprog") {
-      //MOOC2014 $tag_filter = format_text($this->tag_ilm($fileid));
-      $tag_filter = $this->tag_ilm($fileid); // build the iAssign filter tag, something like: <ia toolbar=disable width=800 height=600 >58</ia>
-      $tag_filter_filtered = format_text($tag_filter, FORMAT_MOODLE, array('overflowdiv' => true, 'allowid' => true)); // Moodle 3.X
-    } else {
-      require_once($CFG->dirroot . '/mod/iassign/ilm_security.php');
-      $content_or_id_from_ilm_security = $this->get_file_ilm();
-      $timecreated = time();
-      $token = md5($timecreated);
-      $id_iLM_security = ilm_security::write_iLM_security($USER->id, $timecreated, -1, $content_or_id_from_ilm_security); // insert in 'iassign_security'
+    require_once($CFG->dirroot . '/mod/iassign/ilm_security.php');
+    $content_or_id_from_ilm_security = $this->get_file_ilm();
+    $timecreated = time();
+    $token = md5($timecreated);
+    $id_iLM_security = ilm_security::write_iLM_security($USER->id, $timecreated, -1, $content_or_id_from_ilm_security); // ./mod/iassign/ilm_security.php: insert in 'iassign_security'
 
-      $param = 'id=' . $id_iLM_security . '&ilmid=' . $iassign_ilm->id . '&token=' . $token . '&view=0';
-      $url_file = $CFG->wwwroot . '/mod/iassign/ilm_security.php?action=preview&' . $param;
-      $tag_filter_filtered = ilm_settings::build_ilm_tags($iassign_ilm->id, array("type" => "view", "notSEND" => "true", "Proposition" => $url_file)); // buil iLM tag (JAR or HTML5)
-      }
+    if (!isset($iassign_ilm->id))
+      $iassign_ilm->id = -1; // avoid warning "Warning: Undefined property: stdClass::$id"
+    $param = 'id=' . $id_iLM_security . '&ilmid=' . $iassign_ilm->id . '&token=' . $token . '&view=0';
+    $url_file = $CFG->wwwroot . '/mod/iassign/ilm_security.php?action=preview&' . $param;
+    $tag_filter_filtered = ilm_settings::build_ilm_tags($iassign_ilm->id, array("type" => "view", "notSEND" => "true", "Proposition" => $url_file)); // buil iLM tag (JAR or HTML5)
 
     $html = "
   <form name='formEnvio' id='formEnvio' method='post' enctype='multipart/form-data'>
@@ -8166,9 +8659,9 @@ class ilm_manager {
       $file = $fs->get_file_by_id($file_id);
       if ($file) {
         if (!$file->is_directory())
-          print "<p>" . iassign_icons::insert('file') . "&nbsp;" . $file->get_filepath() . $file->get_filename() . "</p>";
+          print "<p>" . iassign_icons::insert('file') . " " . $file->get_filepath() . $file->get_filename() . "</p>";
         else {
-          print "<p>" . iassign_icons::insert('dir') . "&nbsp;" . $file->get_filepath() . "</p>";
+          print "<p>" . iassign_icons::insert('dir') . " " . $file->get_filepath() . "</p>";
           array_push($dir_paths, $file->get_filepath());
           }
         }
@@ -8176,7 +8669,7 @@ class ilm_manager {
     print $OUTPUT->heading(get_string('select_move_ilm', 'iassign'), 3, 'move', 'move_files');
     if ($dir_base != '/') {
       $check_select = "<input name='selected_dir' type='radio' value='" . $this->get_dir_ilm('dir_home') . "'/>";
-      print $check_select . "&nbsp;" . iassign_icons::insert('dir') . "&nbsp;/<br>";
+      print $check_select . " " . iassign_icons::insert('dir') . " /<br>";
       }
     $files_tree = $fs->get_directory_files($context->id, 'mod_iassign', 'activity', 0, '/', true, true, 'filepath');
     foreach ($files_tree as $file) {
@@ -8192,11 +8685,11 @@ class ilm_manager {
           }
         if ($is_parent == false) {
           $check_select = "<input name='selected_dir' type='radio' value='" . $file->get_id() . "'/>";
-          print "<p>" . $check_select . "&nbsp;" . iassign_icons::insert('dir') . "&nbsp;" . $file->get_filepath() . "</p>";
+          print "<p>" . $check_select . " " . iassign_icons::insert('dir') . " " . $file->get_filepath() . "</p>";
           }
         }
       }
-    print "<p><input type='button' value='" . get_string('ok') . "' onclick='move_selected_ilm();'/>&nbsp;&nbsp;&nbsp;&nbsp;";
+    print "<p><input type='button' value='" . get_string('ok') . "' onclick='move_selected_ilm();'/> &nbsp; &nbsp;";
     print "<input type='button' value='" . get_string('cancel') . "' onclick='cancel_selected_ilm();'/></p>";
     print "</center>";
     print $OUTPUT->box_end();
@@ -8260,11 +8753,11 @@ class ilm_manager {
         $cm = get_coursemodule_from_instance("iassign", $iassign->id, $courseid);
         $context = context_module::instance($cm->id);
 
-        // Before associtaion 'files.id' with 'iassign_statement.iassign_ilmid': $files = $fs->get_area_files($context->id, 'mod_iassign', 'exercise', $iassign_statement_activity_item->filesid);
-        $files = $fs->get_area_files($context->id, 'mod_iassign', 'exercise', $iassign_statement_activity_item->id);
+        // Before associtaion 'files.id' with 'iassign_statement.iassign_ilmid': $files_fs = $fs->get_area_files($context->id, 'mod_iassign', 'exercise', $iassign_statement_activity_item->filesid);
+        $files_fs = $fs->get_area_files($context->id, 'mod_iassign', 'exercise', $iassign_statement_activity_item->id);
 
-        if ($files) {
-          foreach ($files as $value) {
+        if ($files_fs) {
+          foreach ($files_fs as $value) {
             $extension = explode(".", $value->get_filename());
             if (!$value->is_directory()) {
               $fileinfo = array('contextid' => $contextfile->id,
@@ -8277,11 +8770,10 @@ class ilm_manager {
                  'license' => 'allrightsreserved',
                  'timecreated' => time(),
                  'filename' => $iassign_statement_activity_item->name . "." . $extension[1]); // any filename
-
-              $newfile = $fs->create_file_from_string($fileinfo, $value->get_content());
+              $newfile_fs = $fs->create_file_from_string($fileinfo, $value->get_content());
               }
             }
-          } // if ($files)
+          } // if ($files_fs)
         } // foreach ($iassign_statement_activity_list as $iassign_statement_activity_item)
       } // foreach ($iassigns as $iassign)
 
@@ -8320,7 +8812,7 @@ class ilm_manager {
         $countf++;
         }
       }
-    //D echo "get_files_in_context: dir_base=$dir_base, contextid=$contextid, #array_files_id=".count($array_files_id) . " = $countf<br/>";
+
     return $countf;
     } // function get_files_in_context(&$filesfrommine, &$filesfromothers, $contextid, $extension, $userid)
 
@@ -8396,9 +8888,8 @@ class ilm_manager {
            alert('" . $error_files_exists . "');
            return false;\n
            }
-         }\n" .
-       // @see: function 'duplicate_file_ilm()' above
-       "
+         }
+       // @see: PHP 'function duplicate_file_ilm()' above (line 8083/9608)
        window.location='" . $CFG->wwwroot . "/mod/iassign/ilm_manager.php?" .
          "from=" . $this->from . "&id=" . $this->id . "&action=duplicate&ilmid=' + ilmid + '&dirid=" . $dirid . "&fileid=' + fileid + '&filename=' + filenamecopy;
        } // else
@@ -8516,21 +9007,18 @@ class ilm_manager {
     }
 
     window.onload = function() { //JavaScript function
-
       var xPosition = 0;
       var yPosition = 0;
-
-      element=document.getElementById('new_file');
-
-      while(element) {
+      element = document.getElementById('new_file');
+      if (element && element!=null) {
+        while (element) {
           xPosition += (element.offsetLeft - element.scrollLeft + element.clientLeft);
           yPosition += (element.offsetTop - element.scrollTop + element.clientTop);
           element = element.offsetParent;
           }
-
-      document.getElementById('new_file').style.top = '' + (yPosition - 400) + 'px';
-      document.getElementById('new_file').style.right = '' + 0 + 'px';
-
+        document.getElementById('new_file').style.top = '' + (yPosition - 400) + 'px';
+        document.getElementById('new_file').style.right = '' + 0 + 'px';
+        }
       location.hash = '#new_file';
       };
 
@@ -8541,21 +9029,60 @@ class ilm_manager {
 
 
   /// List iassign files from course directory
+  //  User (teacher or above it) can access all the iLM files under the current course
   //  @calledby ilm_manager.php : $ilm_manager_instance->view_files_ilm($iassign_ilm->extension);
   function view_files_ilm ($iassign_ilm_class, $extension) {
-    global $CFG, $DB, $USER, $OUTPUT;
+    global $CFG, $DB, $USER, $OUTPUT; // class iassign : var $cm / class ilm_manager
     $fs = get_file_storage();
     $context = context_course::instance($this->id);
+    //D echo "<br/><br/><br/><br/><br/>locallib.php!view_files_ilm(.): id=" . $this->id . "<br/>";
+
     $ilmid = optional_param('ilmid', NULL, PARAM_INT);
     $dirid = $this->get_dir_ilm('dirid');
     $dir_base = $this->get_dir_ilm('dir_base');
+    // $context->id must be the same as context_module::instance($USER->cm)->id
 
-    $files_course = $fs->get_directory_files($context->id, 'mod_iassign', 'activity', 0, $dir_base, false, true, 'filename');
-    //D echo "locallib.php: view_files_ilm: context->id=" . $context->id . ", dir_base=$dir_base, #files_course=" . count($files_course) . "<br/>";
-    //D foreach ($files_course as $onefile) echo $onefile->get_id().", ".$onefile->get_filepath().", ".$onefile->get_filename()."<br/>";
+    // {files}.filearea='activity' => it is the file ('exercise'=>the correspondent entry associated to {iassign_statement}
+    $files_all = $fs->get_directory_files($context->id, 'mod_iassign', 'activity', 0, $dir_base, false, true, 'filename');
+    $files_filename = array(); // auxiliary to avoid duplicit ({files}.filearea = 'activity' and the same in {files}.filearea = 'exercise')
+    $files_contenthash = array(); // auxiliary to avoid duplicit ({files}.filearea = 'activity' and the same in {files}.filearea = 'exercise')
+    $is_activity = array(); // $is_activity => use {files}.filearea = 'activity', otherwise {files}.filearea = 'exercise'
+    foreach ($files_all as $one_files) {
+      $is_activity[] = true; 
+      $files_filename[] = $one_files->get_filename();
+      $files_contenthash[] = $one_files->get_contenthash();
+      //D if ($one_files->get_filename()=="exd--desafio.ivph") echo " * exd--desafio.ivph : index=" . (count($files_filename)-1) . ": |" . $one_files->get_contenthash() . "|<br/>";
+      }
+    // https://moodledev.io/docs/4.5/apis/subsystems/form/usage/files
+
+    // Get {files} from another contexts in this course
+    require_once 'files_functions.php';
+    $files_exercise = get_all_files_course($DB, $this->id, $fs); // $this->id = {course}.id
+    // $files_all = array_merge($files_exercise, $files_all); // append new elements
+    if (count($files_exercise)>0) {
+      foreach ($files_exercise as $item_files_exercise) {
+        $not_existent = true;
+        $index = array_search($item_files_exercise->get_filename(), $files_filename);
+        if ($index!="") { // not empyt means existent
+          if ($files_contenthash[$index]==$item_files_exercise->get_contenthash())
+            $not_existent = false; // the file is already existent in {files}.filearea='activity'
+          //D else { echo " - nao : sem index : " . $item_files_exercise->get_filename() . " - |" . $item_files_exercise->get_contenthash() . "|<br/>"; }
+          }
+        //D else { echo " - nao : index=" . $index . " : " . $item_files_exercise->get_filename() . " - |" . $item_files_exercise->get_contenthash() . "|<br/>"; }
+        if ($not_existent) { // empyt means inexistent
+          $files_all[] = $item_files_exercise; // append the {files}.filearea='exercise' to $files_all[]
+          $is_activity[] = false; // register it has {files}.filearea= 'exercise'
+          $files_filename[] = $item_files_exercise->get_filename();
+          $files_contenthash[] = $item_files_exercise->get_contenthash();
+          }
+        //D else {
+        //D  echo " - SIM : index=" . $index . " : " . $item_files_exercise->get_filename() . " - |" . $item_files_exercise->get_contenthash() . "|=|" . $files_contenthash[$index] . "|=|" . $item_files_exercise->get_contenthash() . "|<br/>";
+        //D }
+        }
+      } // if (count($files_exercise)>0)
 
     $files_array = '';
-    foreach ($files_course as $value) {
+    foreach ($files_all as $value) {
       if (!$value->is_directory())
         $files_array .= "'" . $value->get_filename() . "',";
       }
@@ -8563,7 +9090,7 @@ class ilm_manager {
     $error_files_exists = get_string('error_file_exists', 'iassign');
 
     $dirs_array = '';
-    foreach ($files_course as $value) {
+    foreach ($files_all as $value) {
       if ($value->is_directory()) {
         $pathname = explode("/", substr($value->get_filepath(), 0, strlen($value->get_filepath()) - 1));
         $dirs_array .= "'" . $pathname[count($pathname) - 1] . "',";
@@ -8575,194 +9102,190 @@ class ilm_manager {
     //TODO: Rever o 'preview', pois so' apresenta uma vez!
     $code_javascript_ilm = "
 <script type='text/javascript'>
- //<![CDATA[
-   function preview_ilm (fileid, ilmid) {
+//<![CDATA[
+ function preview_ilm (fileid, ilmid) {
    var param = '" . $CFG->wwwroot . "/mod/iassign/ilm_manager.php?from=" . $this->from . "&id=" . $this->id . "&action=preview&fileid='+fileid+'&ilmid='+ilmid;
    var preview_ilm=window.open(param,'','menubar=0,location=0,scrollbars,status,resizable,width=900 height=700');
-     }
+   }
 
-   function update_ilm (ilmid, fileid) {
-     window.location='" . $CFG->wwwroot . "/mod/iassign/ilm_manager.php?from=" . $this->from . "&id=" . $this->id . "&action=update&ilmid='+ilmid+'&dirid=" . $dirid . "&fileid='+fileid;
-     }
+ function update_ilm (ilmid, fileid) {
+   window.location='" . $CFG->wwwroot . "/mod/iassign/ilm_manager.php?from=" . $this->from . "&id=" . $this->id . "&action=update&ilmid='+ilmid+'&dirid=" . $dirid . "&fileid='+fileid;
+   }
 
-   function delete_ilm (ilmid, fileid) {
-     var msgAnswer;
-     msgAnswer = confirm('" . get_string('delete_file', 'iassign') . "');
-     if (msgAnswer) {
-       window.location='" . $CFG->wwwroot . "/mod/iassign/ilm_manager.php?from=" . $this->from . "&id=" . $this->id . "&action=delete&ilmid='+ilmid+'&dirid=" . $dirid . "&fileid='+fileid;
-       }
+ function delete_ilm (ilmid, fileid) {
+   var msgAnswer;
+   msgAnswer = confirm('" . get_string('delete_file', 'iassign') . "');
+   if (msgAnswer) {
+     window.location='" . $CFG->wwwroot . "/mod/iassign/ilm_manager.php?from=" . $this->from . "&id=" . $this->id . "&action=delete&ilmid='+ilmid+'&dirid=" . $dirid . "&fileid='+fileid;
      }
+   }
 
-   function delete_selected_ilm () {
-     var msgAnswer;
-     var param = getCheckbox();
-     if (param.join() != '') {
-       msgAnswer = confirm('" . get_string('delete_files', 'iassign') . "');
-       if (msgAnswer)
-         window.location='" . $CFG->wwwroot . "/mod/iassign/ilm_manager.php?from=" . $this->from . "&id=" . $this->id . "&action=selected_delete&dirid=" . $dirid . "&files_id='+param.join();
-       }
-     else
-       alert('" . get_string('er_file_not_selected_to_delete', 'iassign') . "');
+ function delete_selected_ilm () {
+   var msgAnswer;
+   var param = getCheckbox();
+   if (param.join() != '') {
+     msgAnswer = confirm('" . get_string('delete_files', 'iassign') . "');
+     if (msgAnswer)
+       window.location='" . $CFG->wwwroot . "/mod/iassign/ilm_manager.php?from=" . $this->from . "&id=" . $this->id . "&action=selected_delete&dirid=" . $dirid . "&files_id='+param.join();
      }
+   else
+     alert('" . get_string('er_file_not_selected_to_delete', 'iassign') . "');
+   }
 
-   function add_ilm_iassign (ilmid, filename, fileid) {
-     window.location='" . $CFG->wwwroot . "/mod/iassign/ilm_manager.php?from=" . $this->from . "&id=" . $this->id . "&action=addilm&ilmid='+ilmid+'&fileid='+fileid+'&filename='+filename;
-     }
+ function add_ilm_iassign (ilmid, filename, fileid) {
+   window.location='" . $CFG->wwwroot . "/mod/iassign/ilm_manager.php?from=" . $this->from . "&id=" . $this->id . "&action=addilm&ilmid='+ilmid+'&fileid='+fileid+'&filename='+filename;
+   }
 
-   function duplicate_ilm (ilmid, filename, fileid) {
-     var filenamecopy;
-     var i;
-     var files = new Array($files_array);
-     do {
-      filenamecopy = prompt ('" . get_string('duplicate_file', 'iassign') . "',filename);
-       } while (filenamecopy == '');
-     if (filenamecopy == null)
-       return false;\n
-     else {
-       for (i=0;i<files.length;i++) {
-         if (files[i]==filenamecopy) {
-           alert('$error_files_exists');
-           return false;\n
-           }
-         }\n" .
-       // @see: function 'duplicate_file_ilm()' above
-       "
-       window.location='" . $CFG->wwwroot . "/mod/iassign/ilm_manager.php?" .
-         "from=" . $this->from . "&id=" . $this->id . "&action=duplicate&ilmid=' + ilmid + '&dirid=" . $dirid . "&fileid=' + fileid + '&filename=' + filenamecopy;
-       } // else
-     }
-
-   function rename_ilm (ilmid, filename, fileid) {
-     var filenamecopy;
-     var i;
-     var files = new Array($files_array);
-     do {
-      filenamecopy = prompt('" . get_string('rename_file', 'iassign') . "',filename);
-     } while (filenamecopy == '');
-     if (filenamecopy == null)
-       return false;
-     else {
-       for (i=0;i<files.length;i++) {
-         if (files[i]==filenamecopy) {
-           alert('$error_files_exists');
-           return false;
-           }
+ function duplicate_ilm (ilmid, filename, fileid) {
+   var filenamecopy;
+   var i;
+   var files = new Array(" . $files_array . ");
+   do {
+     filenamecopy = prompt('" . get_string('duplicate_file', 'iassign') . "',filename);
+   } while (filenamecopy == '');
+   if (filenamecopy == null)
+     return false;
+   else {
+     for (i=0;i<files.length;i++) {
+       if (files[i]==filenamecopy) {
+         alert('" . $error_files_exists . "');
+         return false;
          }
-       window.location='" . $CFG->wwwroot . "/mod/iassign/ilm_manager.php?from=" . $this->from . "&id=" . $this->id . "&action=rename&ilmid='+ilmid+'&dirid=" . $dirid . "&fileid='+fileid+'&filename='+filenamecopy;
        }
-     }
+     // @see: PHP 'function duplicate_file_ilm()' above (line 8083/9608)
+     window.location='" . $CFG->wwwroot . "/mod/iassign/ilm_manager.php?" .
+       "from=" . $this->from . "&id=" . $this->id . "&action=duplicate&ilmid=' + ilmid + '&dirid=" . $dirid . "&fileid=' + fileid + '&filename=' + filenamecopy;
+     } // else
+   }
 
-   function export_files_ilm () {
-     var param = getCheckbox();
-     if (param.join() != '')
-       window.location='" . $CFG->wwwroot . "/mod/iassign/ilm_manager.php?from=" . $this->from . "&id=" . $this->id . "&action=export&dirid=" . $dirid . "&files_id='+param.join();
-     else
-       alert('" . get_string('er_file_not_selected_to_export', 'iassign') . "');
-     }
-
-  function select_all_ilm () {
-    var checkBoxes = document.getElementsByTagName('input');
-    var selectAll = document.getElementById('select_all');
-    for (var counter=0; counter < checkBoxes.length; counter++) {
-      if (checkBoxes[counter].type.toUpperCase()=='CHECKBOX' && checkBoxes[counter].name == 'selected_file')
-        checkBoxes[counter].checked = selectAll.checked;
-      }
-    }
-
-  function getCheckbox () {
-    var checkBoxes = document.getElementsByTagName('input');
-    var param = new Array();
-    for (var counter=0; counter < checkBoxes.length; counter++) {
-    if (checkBoxes[counter].type.toUpperCase()=='CHECKBOX' && checkBoxes[counter].checked == true && checkBoxes[counter].name == 'selected_file')
-      param.push(checkBoxes[counter].value);
-      }
-    return param;
-    }
-
-  function new_dir_ilm () {
-    var dirname = '';
-    var i;
-    var dirs = new Array($dirs_array);
-    do {
-     var dirname = prompt ('" . get_string('question_new_dir', 'iassign') . "', '');
-    }  while (dirname == '');
-    if (dirname == null)
-      return false;\n
-    else {
-      for (i=0;i<dirs.length;i++) {
-        if (dirs[i]==dirname) {
-          alert('$error_dir_exists');
-          return false;\n
-          }
-        }
-      window.location='" . $CFG->wwwroot . "/mod/iassign/ilm_manager.php?from=" . $this->from . "&id=" . $this->id . "&action=new_dir&ilmid=" . $ilmid . "&dirid=" . $dirid . "&dirname='+dirname;
-      }
-    }
-
-   function delete_dir_ilm (ilmid, dirid) {
-     var msgAnswer;
-     msgAnswer = confirm('" . get_string('question_delete_dir', 'iassign') . "');
-     if (msgAnswer) {
-       window.location='" . $CFG->wwwroot . "/mod/iassign/ilm_manager.php?from=" . $this->from . "&id=" . $this->id . "&action=delete_dir&ilmid='+ilmid+'&dirid='+dirid;
-       }
-     }
-
-   function rename_dir_ilm (ilmid, dirname, dirid) {
-     var dirnamecopy;
-     var i;
-     var dirs = new Array($dirs_array);
-     do {
-       dirnamecopy = prompt ('" . get_string('question_rename_dir', 'iassign') . "',dirname);
-       } while (dirnamecopy == '');
-     if (dirnamecopy == null)
-       return false;\n
-     else {
-       for (i=0;i<dirs.length;i++) {
-         if (dirs[i]==dirnamecopy) {
-           alert('$error_dir_exists');
-           return false;\n
-           }
+ function rename_ilm (ilmid, filename, fileid) {
+   var filenamecopy;
+   var i;
+   var files = new Array($files_array);
+   do {
+     filenamecopy = prompt('" . get_string('rename_file', 'iassign') . "',filename);
+   } while (filenamecopy == '');
+   if (filenamecopy == null)
+     return false;
+   else {
+     for (i=0;i<files.length;i++) {
+       if (files[i]==filenamecopy) {
+         alert('" . $error_files_exists . "');
+         return false;
          }
-       window.location='" . $CFG->wwwroot . "/mod/iassign/ilm_manager.php?from=" . $this->from . "&id=" . $this->id . "&action=rename_dir&ilmid='+ilmid+'&dirid='+dirid+'&dirname='+dirnamecopy;
        }
+     window.location='" . $CFG->wwwroot . "/mod/iassign/ilm_manager.php?from=" . $this->from . "&id=" . $this->id . "&action=rename&ilmid='+ilmid+'&dirid=" . $dirid . "&fileid='+fileid+'&filename='+filenamecopy;
      }
+   }
 
-   function move_selected_ilm (ilmid) {
+ function export_files_ilm () {
+   var param = getCheckbox();
+   if (param.join() != '')
+     window.location='" . $CFG->wwwroot . "/mod/iassign/ilm_manager.php?from=" . $this->from . "&id=" . $this->id . "&action=export&dirid=" . $dirid . "&files_id='+param.join();
+   else
+     alert('" . get_string('er_file_not_selected_to_export', 'iassign') . "');
+   }
+
+ function select_all_ilm () {
+   var checkBoxes = document.getElementsByTagName('input');
+   var selectAll = document.getElementById('select_all');
+   for (var counter=0; counter < checkBoxes.length; counter++) {
+     if (checkBoxes[counter].type.toUpperCase()=='CHECKBOX' && checkBoxes[counter].name == 'selected_file')
+       checkBoxes[counter].checked = selectAll.checked;
+     }
+   }
+
+ function getCheckbox () {
+   var checkBoxes = document.getElementsByTagName('input');
+   var param = new Array();
+   for (var counter=0; counter < checkBoxes.length; counter++) {
+     if (checkBoxes[counter].type.toUpperCase()=='CHECKBOX' && checkBoxes[counter].checked == true && checkBoxes[counter].name == 'selected_file')
+       param.push(checkBoxes[counter].value);
+     }
+   return param;
+   }
+
+ function new_dir_ilm () {
+   var dirname = '';
+   var i;
+   var dirs = new Array(" . $dirs_array . ");
+   do {
+     var dirname = prompt('" . get_string('question_new_dir', 'iassign') . "', '');
+   }  while (dirname == '');
+   if (dirname == null)
+     return false;
+   else {
+     for (i=0;i<dirs.length;i++) {
+       if (dirs[i]==dirname) {
+         alert('" . $error_dir_exists . "');
+         return false;
+         }
+       }
+     window.location='" . $CFG->wwwroot . "/mod/iassign/ilm_manager.php?from=" . $this->from . "&id=" . $this->id . "&action=new_dir&ilmid=" . $ilmid . "&dirid=" . $dirid . "&dirname='+dirname;
+     }
+   }
+
+ function delete_dir_ilm (ilmid, dirid) {
+   var msgAnswer;
+   msgAnswer = confirm('" . get_string('question_delete_dir', 'iassign') . "');
+   if (msgAnswer) {
+     window.location='" . $CFG->wwwroot . "/mod/iassign/ilm_manager.php?from=" . $this->from . "&id=" . $this->id . "&action=delete_dir&ilmid='+ilmid+'&dirid='+dirid;
+     }
+   }
+
+ function rename_dir_ilm (ilmid, dirname, dirid) {
+   var dirnamecopy;
+   var i;
+   var dirs = new Array(" . $dirs_array . ");
+   do {
+     dirnamecopy = prompt('" . get_string('question_rename_dir', 'iassign') . "',dirname);
+   } while (dirnamecopy == '');
+   if (dirnamecopy == null)
+     return false;
+   else {
+     for (i=0;i<dirs.length;i++) {
+       if (dirs[i]==dirnamecopy) {
+         alert('" . $error_dir_exists . "');
+         return false;
+         }
+       }
+     window.location='" . $CFG->wwwroot . "/mod/iassign/ilm_manager.php?from=" . $this->from . "&id=" . $this->id . "&action=rename_dir&ilmid='+ilmid+'&dirid='+dirid+'&dirname='+dirnamecopy;
+     }
+   }
+
+ function move_selected_ilm (ilmid) {
    var param = getCheckbox();
    if (param.join() != '')
      window.location='" . $CFG->wwwroot . "/mod/iassign/ilm_manager.php?from=" . $this->from . "&id=" . $this->id . "&action=selected_move&ilmid='+ilmid+'&dirid=" . $dirid . "&files_id='+param.join();
    else
      alert('" . get_string('er_file_not_selected_to_move', 'iassign') . "');
+   }
+
+ function recover_files_ilm () {
+   var msgAnswer;
+   msgAnswer = confirm('" . get_string('question_recover_files', 'iassign') . "');
+   if (msgAnswer) {
+     window.location='" . $CFG->wwwroot . "/mod/iassign/ilm_manager.php?from=" . $this->from . "&id=" . $this->id . "&action=recover&ilmid=" . $ilmid . "&dirid=" . $dirid . "';
      }
+   }
 
-   function recover_files_ilm () {
-     var msgAnswer;
-     msgAnswer = confirm('" . get_string('question_recover_files', 'iassign') . "');
-     if (msgAnswer) {
-       window.location='" . $CFG->wwwroot . "/mod/iassign/ilm_manager.php?from=" . $this->from . "&id=" . $this->id . "&action=recover&ilmid=" . $ilmid . "&dirid=" . $dirid . "';
+ window.onload = function () {
+   var xPosition = 0;
+   var yPosition = 0;
+   element = document.getElementById('new_file');
+   if (element && element!=null) {
+     while (element) {
+       xPosition += (element.offsetLeft - element.scrollLeft + element.clientLeft);
+       yPosition += (element.offsetTop - element.scrollTop + element.clientTop);
+       element = element.offsetParent;
        }
-    }
+     document.getElementById('new_file').style.top = '' + (yPosition - 400) + 'px';
+     document.getElementById('new_file').style.right = '' + 0 + 'px';
+     }
+   location.hash = '#new_file';
+   };
 
-    window.onload = function() {
-
-      var xPosition = 0;
-      var yPosition = 0;
-
-      element=document.getElementById('new_file');
-
-      while(element) {
-          xPosition += (element.offsetLeft - element.scrollLeft + element.clientLeft);
-          yPosition += (element.offsetTop - element.scrollTop + element.clientTop);
-          element = element.offsetParent;
-          }
-
-      document.getElementById('new_file').style.top = '' + (yPosition - 400) + 'px';
-      document.getElementById('new_file').style.right = '' + 0 + 'px';
-
-      location.hash = '#new_file';
-      };
-
-   //]]>
+//]]>
 </script>\n";
 
     $output = "";
@@ -8774,25 +9297,24 @@ class ilm_manager {
     foreach ($iassign_ilm as $item_iassign_ilm)
       $extensions_allow = array_merge($extensions_allow, explode(",", $item_iassign_ilm->extension));
 
-    foreach ($files_course as $value) {
-
-      $filename = $value->get_filename();
-      $filepath = $value->get_filepath();
+    $ii = 0; // get $is_activity[$ii] associated to $one_files
+    foreach ($files_all as $one_files) {
+      $filename = $one_files->get_filename();
+      $filepath = $one_files->get_filepath();
       $pathname = explode("/", substr($filepath, 0, strlen($filepath) - 1));
       $pathname = $pathname[count($pathname) - 1];
-      $fileid = $value->get_id();
+      $fileid = $one_files->get_id();
       $tmp = explode(".", $filename);
       if (count($tmp)>1) // avoid error if the file has no extension
         $filetype = $tmp[1];
       else // probably error...
         $filetype = '';
-      $author = $value->get_author();
-      $timemodified = date("d/m/Y H:i:s", $value->get_timemodified());
-      $timecreated = date("d/m/Y H:i:s", $value->get_timecreated());
+      $author = $one_files->get_author();
+      $timemodified = date("d/m/Y H:i:s", $one_files->get_timemodified());
+      $timecreated = date("d/m/Y H:i:s", $one_files->get_timecreated());
       $extensions = explode(",", $extension);
 
-      if (in_array(strtolower($filetype), $extensions) || $value->is_directory() || $this->from == 'block' || $this->from == 'tinymce' || $this->from == 'atto') {
-
+      if (in_array(strtolower($filetype), $extensions) || $one_files->is_directory() || $this->from == 'block' || $this->from == 'tinymce' || $this->from == 'atto') {
         $count_files++;
 
         // buscar fileid nas tabelas do iassign
@@ -8810,40 +9332,45 @@ class ilm_manager {
           $iassign_ilm->id = $ilmid;
           }
 
-        // Do not use $var inside "..." - problem with some "unusual" operational system
-        $url = $CFG->wwwroot . "/pluginfile.php/" . $value->get_contextid() . "/mod_iassign/activity";
-        $fileurl = $url . '/' . $value->get_itemid() . $filepath . $filename;
+        // Do not use $var1 inside "..." - problem with some "unusual" operational system
+        if ($is_activity[$ii]) // use {files}.filearea='activity'
+          $url = $CFG->wwwroot . "/pluginfile.php/" . $one_files->get_contextid() . "/mod_iassign/activity";
+        else // use {files}.filearea='exercise'
+          $url = $CFG->wwwroot . "/pluginfile.php/" . $one_files->get_contextid() . "/mod_iassign/exercise";
+        $ii++; // get the next element of $is_activity[]/$files_all[]
+
+        $fileurl = $url . '/' . $one_files->get_itemid() . $filepath . $filename;
         $dirurl = new moodle_url($this->url) . '&ilmid=' . $iassign_ilm->id . '&dirid=' . $fileid;
 
         $straux = $CFG->wwwroot . "/mod/iassign/ilm_manager.php?from=" . $this->from . "&id=" . $this->id . "&fileid=" . $fileid . "&";
-        $link_add_ilm_iassign = "&nbsp;&nbsp;<a href='" . $straux . "action=addilm&filename=$filename&nbsp;&nbsp;&nbsp;'>" . iassign_icons::insert('add_ilm_iassign') . "</a>\n";
-        $link_add_ilm_tinymce = "&nbsp;&nbsp;<a href='" . $straux . "action=tinymceilm'>" . iassign_icons::insert('add_ilm_iassign') . "</a>\n";
-        $link_add_ilm_atto = "&nbsp;&nbsp;<a href='" . $straux . "action=attoilm'>" . iassign_icons::insert('add_ilm_iassign') . "</a>\n";
+        $link_add_ilm_iassign = "  <a href='" . $straux . "action=addilm&filename=" . $filename . "'>" . iassign_icons::insert('add_ilm_iassign') . "</a>\n";
+        $link_add_ilm_tinymce = "  <a href='" . $straux . "action=tinymceilm'>" . iassign_icons::insert('add_ilm_iassign') . "</a>\n";
+        $link_add_ilm_atto = "  <a href='" . $straux . "action=attoilm'>" . iassign_icons::insert('add_ilm_iassign') . "</a>\n";
 
         $check_select = "";
         $link_rename = "";
         $link_delete = "";
-        $link_duplicate = "&nbsp;&nbsp;<a href='#' onclick='duplicate_ilm(\"$iassign_ilm->id\", \"$filename\"," . $fileid . ");'>" . iassign_icons::insert('duplicate_iassign') . "</a>\n";
-        $link_edit = "&nbsp;&nbsp;" . iassign_icons::insert('no_edit_iassign');
-        $link_filter = "&nbsp;&nbsp;<a href='#' onclick='preview_ilm(" . $fileid . "," . $ilmid . ");'>" . iassign_icons::insert('preview_iassign') . "</a>\n";
+        $link_duplicate = "  <a href='#' onclick=\"duplicate_ilm('" . $iassign_ilm->id . "', '". $filename . "'," . $fileid . ");\">" . iassign_icons::insert('duplicate_iassign') . "</a>\n";
+        $link_edit = "  " . iassign_icons::insert('no_edit_iassign');
+        $link_filter = "  <a href='#' onclick=\"preview_ilm(" . $fileid . "," . $ilmid . ");\">" . iassign_icons::insert('preview_iassign') . "</a>\n";
 
-        $link_duplicate = "&nbsp;&nbsp;<a href='#' onclick='duplicate_ilm(\"$iassign_ilm->id\", \"$filename\"," . $fileid . ");'>" .
+        $link_duplicate = "  <a href='#' onclick=\"duplicate_ilm('" . $iassign_ilm->id . "', '" . $filename . "'," . $fileid . ");\">" .
               iassign_icons::insert('duplicate_iassign') . "</a>\n";
 
-        $link_edit = "&nbsp;&nbsp;" . iassign_icons::insert('no_edit_iassign');
-        $link_filter = "&nbsp;&nbsp;<a href='#' onclick='preview_ilm(" . $fileid . "," . $ilmid . ");'>" . iassign_icons::insert('preview_iassign') . "</a>\n";
+        $link_edit = "  " . iassign_icons::insert('no_edit_iassign');
+        $link_filter = "  <a href='#' onclick=\"preview_ilm(" . $fileid . "," . $ilmid . ");\">" . iassign_icons::insert('preview_iassign') . "</a>\n";
 
-        if ($value->get_userid() == $USER->id) {
+        if ($one_files->get_userid() == $USER->id) {
           if ($iassign_statement_activity_list) {
-              $check_select = "";
-              $link_edit = iassign_icons::insert('edit_iassign_disable');
-              $link_delete = "&nbsp;&nbsp;" . iassign_icons::insert('delete_iassign_disable');
-              $link_rename = "";
-            } else {
-              $check_select = "<input name='selected_file' type='checkbox' value='$fileid'/>\n";
-              $link_edit = "&nbsp;&nbsp;<a href='#' onclick='update_ilm(\"$iassign_ilm->id\", $fileid)'>" . iassign_icons::insert('edit_iassign') . "</a>\n";
-              $link_delete = "&nbsp;&nbsp;<a href='#' onclick='delete_ilm(\"$iassign_ilm->id\", $fileid);'>" . iassign_icons::insert('delete_iassign') . "</a>\n";
-              $link_rename = "&nbsp;&nbsp;<a href='#' onclick='rename_ilm(\"$iassign_ilm->id\", \"$filename\"," . $fileid . ");'>" . iassign_icons::insert('rename_iassign') . "</a>\n";
+            $check_select = "";
+            $link_edit = iassign_icons::insert('edit_iassign_disable');
+            $link_delete = "  " . iassign_icons::insert('delete_iassign_disable');
+            $link_rename = "";
+          } else {
+            $check_select = "<input name='selected_file' type='checkbox' value='" . $fileid . "'/>\n";
+            $link_edit = "  <a href='#' onclick=\"update_ilm('" . $iassign_ilm->id . "', " . $fileid . ")\">" . iassign_icons::insert('edit_iassign') . "</a>\n";
+            $link_delete = "  <a href='#' onclick=\"delete_ilm('" . $iassign_ilm->id . "', " . $fileid . ");\">" . iassign_icons::insert('delete_iassign') . "</a>\n";
+            $link_rename = "  <a href='#' onclick=\"rename_ilm('" . $iassign_ilm->id . "', '" . $filename . "'," . $fileid . ");\">" . iassign_icons::insert('rename_iassign') . "</a>\n";
             }
           }
         if (!in_array($filetype, $extensions_allow)) {
@@ -8854,14 +9381,14 @@ class ilm_manager {
           $link_filter = "";
           }
 
-        if ($value->is_directory()) {
-          $link_delete = "&nbsp;&nbsp;<a href='#' onclick='delete_dir_ilm(\"$iassign_ilm->id\", $fileid);'>" . iassign_icons::insert('delete_dir') . "</a>\n";
-          $link_rename = "&nbsp;&nbsp;<a href='#' onclick='rename_dir_ilm(\"$iassign_ilm->id\", \"" . $pathname . "\"," . $fileid . ");'>" . iassign_icons::insert('rename_dir') . "</a>\n";
-          $output .= "<tr><td>$check_select$link_rename$link_delete</td>
-   <td><a href='$dirurl' title='" . get_string('dir', 'iassign') . $pathname . "'>" . iassign_icons::insert('dir') . '&nbsp;' . $pathname . "</a></td>
-   <td><center>$author</center></td>
-   <td><center>$timecreated</center></td>
-   <td><center>$timemodified</center></td></tr>\n";
+        if ($one_files->is_directory()) {
+          $link_delete = "  <a href='#' onclick=\"delete_dir_ilm('" . $iassign_ilm->id . "', " . $fileid . ");\">" . iassign_icons::insert('delete_dir') . "</a>\n";
+          $link_rename = "  <a href='#' onclick=\"rename_dir_ilm('" . $iassign_ilm->id . "', '" . $pathname . "'," . $fileid . ");\">" . iassign_icons::insert('rename_dir') . "</a>\n";
+          $output .= "<tr><td>" . $check_select . $link_rename . $link_delete . "</td>
+   <td><a href='" . $dirurl . "' title='" . get_string('dir', 'iassign') . $pathname . "'>" . iassign_icons::insert('dir') . " " . $pathname . "</a></td>
+   <td><center>" . $author . "</center></td>
+   <td><center>" . $timecreated . "</center></td>
+   <td><center>" . $timemodified . "</center></td></tr>\n";
           }
         else if ($this->from == 'iassign') {
           $new_id = "";
@@ -8871,32 +9398,32 @@ class ilm_manager {
             $new_id = "id='id_new_blink' style='background-color: hsl(244,61%,90%);'";
             }
 
-          $output .= "<tr $new_id><td>$new_class $check_select$link_rename$link_delete$link_duplicate$link_edit$link_filter$link_add_ilm_iassign</td>
-   <td><a href='$fileurl' title='" . get_string('download_file', 'iassign') . "$filename'>$filename</a></td>
-   <td><center>$author</center></td>
-   <td><center>$timecreated</center></td>
-   <td><center>$timemodified</center></td></tr>\n";
+          $output .= "<tr $new_id><td>" . $new_class . " " . $check_select . $link_rename . $link_delete . $link_duplicate . $link_edit . $link_filter . $link_add_ilm_iassign . "</td>
+   <td><a href='" . $fileurl . "' title='" . get_string('download_file', 'iassign') . " " . $filename . "'>" . $filename . "</a></td>
+   <td><center>" . $author . "</center></td>
+   <td><center>" . $timecreated . "</center></td>
+   <td><center>" . $timemodified . "</center></td></tr>\n";
           }
         else if ($this->from == 'block') {
-          $output .= "<tr><td>$check_select$link_rename$link_delete$link_duplicate$link_edit$link_filter</td>
-   <td><a href='$fileurl' title='" . get_string('download_file', 'iassign') . "$filename'>$filename</a></td>
-   <td><center>$author</center></td>
-   <td><center>$timecreated</center></td>
-   <td><center>$timemodified</center></td></tr>\n";
+          $output .= "<tr><td>" . $check_select . $link_rename . $link_delete . $link_duplicate . $link_edit . $link_filter . "</td>
+   <td><a href='" . $fileurl . "' title='" . get_string('download_file', 'iassign') . " " . $filename . "'>" . $filename . "</a></td>
+   <td><center>" . $author . "</center></td>
+   <td><center>" . $timecreated . "</center></td>
+   <td><center>" . $timemodified . "</center></td></tr>\n";
           }
         else if ($this->from == 'tinymce') {
-          $output .= "<tr><td>$check_select$link_rename$link_delete$link_duplicate$link_edit$link_filter$link_add_ilm_tinymce</td>
-   <td><a href='$fileurl' title='" . get_string('download_file', 'iassign') . "$filename'>$filename</a></td>
-   <td><center>$author</center></td>
-   <td><center>$timecreated</center></td>
-   <td><center>$timemodified</center></td></tr>\n";
+          $output .= "<tr><td>" . $check_select . $link_rename . $link_delete . $link_duplicate . $link_edit . $link_filter . $link_add_ilm_tinymce . "</td>
+   <td><a href='" . $fileurl . "' title='" . get_string('download_file', 'iassign') . " " . $filename . "'>" . $filename . "</a></td>
+   <td><center>" . $author . "</center></td>
+   <td><center>" . $timecreated . "</center></td>
+   <td><center>" . $timemodified . "</center></td></tr>\n";
           }
         else if ($this->from == 'atto') {
-          $output .= "<tr><td>$check_select$link_rename$link_delete$link_duplicate$link_edit$link_filter$link_add_ilm_atto</td>
-   <td><a href='$fileurl' title='" . get_string('download_file', 'iassign') . "$filename'>$filename</a></td>
-   <td><center>$author</center></td>
-   <td><center>$timecreated</center></td>
-   <td><center>$timemodified</center></td></tr>\n";
+          $output .= "<tr><td>" . $check_select . $link_rename . $link_delete . $link_duplicate . $link_edit . $link_filter . $link_add_ilm_atto . "</td>
+   <td><a href='" . $fileurl . "' title='" . get_string('download_file', 'iassign') . " " . $filename . "'>" . $filename . "</a></td>
+   <td><center>" . $author . "</center></td>
+   <td><center>" . $timecreated . "</center></td>
+   <td><center>" . $timemodified . "</center></td></tr>\n";
           }
         }
       }
@@ -8904,7 +9431,6 @@ class ilm_manager {
     $basename = explode("/", substr($dir_base, 0, strlen($dir_base) - 1));
     $dir_base = "";
     $header = "";
-    // echo "locallib.php: view_files_ilm(iassign_ilm_class,extension): iassign_ilm_class->extension=" . $iassign_ilm_class->extension . ", extension=" . $extension. "<br/>\n";
 
     // Get all files in the course context with the associated iLM extension (e.g., iLM=iVProgH => extension "*ivph")
     foreach ($basename as $value) {
@@ -8913,10 +9439,10 @@ class ilm_manager {
       if ($dir_id) {
         if ($value == "") {
           $fileurl = new moodle_url($this->url) . '&dirid=' . $dir_id->get_id() . '&ilmid=' . $ilmid;
-          $header .= "&nbsp;<a href='$fileurl' title='" . get_string('dir', 'iassign') . "Home'>Home</a>\n";
+          $header .= " <a href='$fileurl' title='" . get_string('dir', 'iassign') . "Home'>Home</a>\n";
         } else {
           $fileurl = new moodle_url($this->url) . '&dirid=' . $dir_id->get_id() . '&ilmid=' . $ilmid;
-          $header .= "&nbsp;" . $OUTPUT->rarrow() . "&nbsp;<a href='$fileurl' title='" . get_string('dir', 'iassign') . "$dir_base'>$value</a>\n";
+          $header .= " " . $OUTPUT->rarrow() . " <a href='$fileurl' title='" . get_string('dir', 'iassign') . "$dir_base'>$value</a>\n";
           }
         }
       } // foreach ($basename as $value)
@@ -8936,8 +9462,8 @@ class ilm_manager {
     $html .= "<table width='100%'><tr>\n";
     $html .= "<td width='80%'><input type='button' value='" . get_string('new_dir', 'iassign') . "' onClick='new_dir_ilm();'>\n";
     if ($count_files != 0) {
-      $html .= "&nbsp;&nbsp;&nbsp;|&nbsp;&nbsp;&nbsp;<input type='button' value='" . get_string('file_ilm_move', 'iassign') . "' onClick='move_selected_ilm(\"$iassign_ilm->id\");'/>&nbsp;&nbsp;&nbsp;|&nbsp;&nbsp;&nbsp;\n";
-      $html .= "<input type='button' value='" . get_string('file_ilm_delete', 'iassign') . "' onClick='delete_selected_ilm(\"$iassign_ilm->id\");'>&nbsp;&nbsp;&nbsp;|&nbsp;&nbsp;&nbsp;\n";
+      $html .= " &nbsp; | &nbsp; <input type='button' value='" . get_string('file_ilm_move', 'iassign') . "' onClick=\"move_selected_ilm('" . $iassign_ilm->id . "');\"/> &nbsp; | &nbsp; \n";
+      $html .= "<input type='button' value='" . get_string('file_ilm_delete', 'iassign') . "' onClick=\"delete_selected_ilm('" . $iassign_ilm->id . "');\"> &nbsp; | &nbsp; \n";
       $html .= "<input type='button' value='" . get_string('file_ilm_export', 'iassign') . "' onClick='export_files_ilm();'>\n";
       }
     $html .= "</td><td  width='100%' align='right'><input type='button' value='" . get_string('file_ilm_recover', 'iassign') . "' onClick='recover_files_ilm();'>\n";
@@ -8947,7 +9473,7 @@ class ilm_manager {
     print $code_javascript_ilm;
 
     print $html;
-    } // function view_files_ilm($extension)
+    } // function view_files_ilm($iassign_ilm_class, $extension)
 
   } // class ilm_manager
 
@@ -9051,9 +9577,8 @@ class iassign_utils {
       $ext = substr($text, $index_lastposition); // Point with extention (".geo")
       $text = str_replace(".", "", $text2) . $ext; // Clear any other point and redefine the name ("exerc_midpoint.course.geo")
       $text = str_replace($array1, $array2, $text); // Replace any letter with accent mark under the UTF8 format
-      //$ext = strrpos($text, ".");
-      //$text = str_replace(".", "", substr($text, 0, $ext)).substr($text, $ext);
-      //$text = str_replace($array1, $array2, $text);
+      $text = str_replace("-_", "_", $text); // avoid "-_"
+      $text = str_replace("__", "_", $text); // avoid "__"
       }
     return $text;
     }
@@ -9068,7 +9593,6 @@ class iassign_utils {
       $arrFrom = array("=","~","`","!","@","$","%","^","&","*","(",")");
       $arrTo   = array("_","","","","","","","","","","","","");
       $filename = str_replace($arrFrom, $arrTo, $filename);
-      //D echo "locallib.php: filter_filename_extension: 1 : " . $filename . "<br/>";
 
       $filenameF = preg_replace('/[^\x20-\x7E]/','', $filename); // only ASCII - https://stackoverflow.com/questions/8781911/remove-non-ascii-characters-from-string
 
@@ -9104,13 +9628,22 @@ class iassign_utils {
     }
 
 
-  /// Function for format file name from iLM original name
+  /// Function to standardize file name from iLM original name (<iLM name>) and "base_name" ({iassign_ilm}.file_jar)
+  /// Will be created the directory: ./mod/iassign/ilm/<iLM name>/<iLM version>/<base_name>
+  //  @calledby ./mod/iassign/ilm_handlers/html5.php!save_ilm_by_xml($application_xml,$files_extract): twice times, first with 'name', second with 'file_jar'
+  //             $application_file_name = iassign_utils::filename_from_iLM_name($application_xml->name,false);
+  //             $file_jar = iassign_utils::filename_from_iLM_name($application_xml->file_jar, false); // in "locallib.php"
   //  @param string $text String to build the file neam
   //  @param boolean $is_lowercase Boolean for apply lowercase in pathname
   //  @return string Return an string in clean format
   static function filename_from_iLM_name ($ilm_name, $is_lowercase = true) {
-    $array1 = array("á", "à", "â", "ã", "ä", "é", "è", "ê", "ë", "í", "ì", "î", "ï", "ó", "ò", "ô", "õ", "ö", "ú", "ù", "û", "ü", "ç", "Á", "À", "Â", "Ã", "Ä", "É", "È", "Ê", "Ë", "Í", "Ì", "Î", "Ï", "Ó", "Ò", "Ô", "Õ", "Ö", "Ú", "Ù", "Û", "Ü", "Ç", "@", " ", "!", "?", ".");
-    $array2 = array("a", "a", "a", "a", "a", "e", "e", "e", "e", "i", "i", "i", "i", "o", "o", "o", "o", "o", "u", "u", "u", "u", "c", "A", "A", "A", "A", "A", "E", "E", "E", "E", "I", "I", "I", "I", "O", "O", "O", "O", "O", "U", "U", "U", "U", "C", "-", "_", "", "", "");
+    // Change special UTF-8 characters to the corresponding ASCII
+    $array1 = array("á", "à", "â", "ã", "ä", "é", "è", "ê", "ë", "í", "ì", "î", "ï", "ó", "ò", "ô", "õ", "ö", 
+      "ú", "ù", "û", "ü", "ç", "Á", "À", "Â", "Ã", "Ä", "É", "È", "Ê", "Ë", "Í", "Ì", "Î", "Ï",
+      "Ó", "Ò", "Ô", "Õ", "Ö", "Ú", "Ù", "Û", "Ü", "Ç", "@", " ", "!", "?"); // in 2025/04 removed last item, dot: , "."
+    $array2 = array("a", "a", "a", "a", "a", "e", "e", "e", "e", "i", "i", "i", "i", "o", "o", "o", "o", "o",
+      "u", "u", "u", "u", "c", "A", "A", "A", "A", "A", "E", "E", "E", "E", "I", "I", "I", "I",
+      "O", "O", "O", "O", "O", "U", "U", "U", "U", "C", "-", "_", "", ""); // in 2025/04 removed last item, dot: , ""
     $index_firstposition_blank = strpos($ilm_name, " ");
     if ($index_firstposition_blank) { // truncate the name!
       $ilm_name = substr($ilm_name, 0, $index_firstposition_blank);
@@ -9119,7 +9652,7 @@ class iassign_utils {
     if ($index_firstposition_dots) { // truncate the name!
       $ilm_name = substr($ilm_name, 0, $index_firstposition_dots);
       }
-    $namefiltered = str_replace($array1, $array2, $ilm_name);
+    $namefiltered = str_replace($array1, $array2, $ilm_name); // Erase UTF-8 specials to the simple ASCII
     if ($is_lowercase)
       $namefiltered = strtolower($namefiltered);
     return $namefiltered;
@@ -9196,7 +9729,7 @@ class iassign_language {
   //  @return string Return as string with xml tags
   static function json_to_xml ($json) {
     $xml = "";
-    $json = json_decode($json);
+   $json = json_decode($json);
     foreach ($json as $key => $value) {
       $xml .= "\n    <" . $key . ">" . $value . "</" . $key . ">";
       }
