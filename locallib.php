@@ -9729,7 +9729,7 @@ class iassign_language {
   //  @return string Return as string with xml tags
   static function json_to_xml ($json) {
     $xml = "";
-   $json = json_decode($json);
+    $json = json_decode($json);
     foreach ($json as $key => $value) {
       $xml .= "\n    <" . $key . ">" . $value . "</" . $key . ">";
       }
