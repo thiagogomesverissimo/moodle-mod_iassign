@@ -5,6 +5,7 @@
  * 
  * @author Patricia Alves Rodrigues
  * @author Leo^nidas de Oliveira Branda~o
+ * @version v 1.3.3 2026/09/03 (details in 'confirm_del_ilm_sure1' and 'confirm_del_ilm_sure3')
  * @version v 1.3.2 2022/09/15 (new tags associated to the fields 'evaluate,reevaluate,editingbehavior' of 'iassign_ilm')
  * @version v 1.3.1 2020/07/04 (reordered; adjusted 4 tags); v 1.3 2019/01/10 (480 tags); v 1.2 2017/03/10 ; v 1.1 2013/08/28
  * @package mod_iassign_lang
@@ -133,9 +134,9 @@ $string['confirm_delete_file_jar']        = '<b>Atenção!</b><br>Cuidado para n
         'Excluir um arquivo que esteja em uso por alguma atividade implicará em falha no carregamento da atividade.<br>Confirmar a exclusão do arquivo';
 $string['confirm_del_iassign']            = 'Atividade excluída com sucesso.';
 $string['confirm_del_ilm']                = 'Você tem certeza que deseja excluir o iMA <b>{$a}</b> ?';
-$string['confirm_del_ilm_sure1']          = 'Este iMA tem {$a->num} submissões em suas atividades! Veja seu identificador ({$a->id}) e número de envíos a seguir:';
+$string['confirm_del_ilm_sure1']          = 'Este iMA tem {$a->num} submissões em suas atividades! Veja seu identificador ({$a->id}) e número de envios a seguir:';
 $string['confirm_del_ilm_sure2']          = 'Clique para verificar esta atividade (id, #submissões) - você deverá trocar seus iMA';
-$string['confirm_del_ilm_sure3']          = 'Este iMA tem {$a->num} atividades! Antes de decidir removê-lo, confira/anotes seus ID: {$a->id}';
+$string['confirm_del_ilm_sure3']          = 'Este iMA tem {$a->num} atividades! Antes de decidir removê-lo, confira/anote seu ID: {$a->id}';
 $string['confirm_lms']                    = 'Validar iMA';
 $string['confirm_new_grade']              = 'Clique aqui para confirmar a substituição da nota';
 $string['confirm_not_delete_iassign']     = 'Ação cancelada! Atividade não foi excluída.';
