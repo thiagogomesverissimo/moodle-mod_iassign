@@ -7493,6 +7493,10 @@ class ilm_manager {
     iassign_file_link.innerHTML = '$filename';
     window.opener.document.forms['mform1'].file.value='$fileid';
     window.opener.document.forms['mform1'].filename.value='$filename';
+    // Another file was chosen: remove the error message about the previous one
+    window.opener.document.querySelectorAll('#error_message_file > span').forEach(function (message) { message.remove(); });
+    var file_border = window.opener.document.getElementById('file_border');
+    if (file_border) file_border.style.borderColor = '#cecfd1';
     window.close();
     //]]>
   </script>";
