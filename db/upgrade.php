@@ -559,6 +559,20 @@ function xmldb_iassign_upgrade ($oldversion) {
       upgrade_mod_savepoint(true, 2026122406, 'iassign');
     }
 
+    if ($oldversion < 2026122407) {
+
+      // iHanoi 1.7.1 replaces 1.7 (same code, only the version number changed): update the record, exercises keep their iLM.
+      $ihanoi = $DB->get_record('iassign_ilm', array('name' => 'iHanoi', 'file_jar' => 'ilm/iHanoi/1.7/ihanoi/'));
+      if ($ihanoi) {
+        $ihanoi->version = '1.7.1';
+        $ihanoi->file_jar = 'ilm/iHanoi/1.7.1/ihanoi/';
+        $ihanoi->timemodified = time();
+        $DB->update_record('iassign_ilm', $ihanoi);
+        }
+
+      upgrade_mod_savepoint(true, 2026122407, 'iassign');
+    }
+
 
   // log event -----------------------------------------------------
   if (class_exists('plugin_manager'))

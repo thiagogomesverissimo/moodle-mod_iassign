@@ -390,6 +390,23 @@ function search_iLM ($enable) {
   }
 
 
+/// Keep only one version of each iLM (same name and type): the newest one
+//  @param array $ilms records of 'iassign_ilm' indexed by id
+//  @param int $current_ilmid iLM of the exercise under edition (0 if new): it is kept, in place of the newest version
+//  @return array of iLM indexed by id
+function iassign_newest_ilms ($ilms, $current_ilmid = 0) {
+  $chosen = array(); // name and type => id
+  foreach ($ilms as $ilm) {
+    $key = core_text::strtolower($ilm->name . '|' . $ilm->type);
+    if (!isset($chosen[$key]) || $ilm->id == $current_ilmid)
+      $chosen[$key] = $ilm->id;
+    else if ($chosen[$key] != $current_ilmid && version_compare($ilm->version, $ilms[$chosen[$key]]->version, '>'))
+      $chosen[$key] = $ilm->id;
+    }
+  return array_intersect_key($ilms, array_flip($chosen));
+  }
+
+
 /// Base implementation for backing up subtype specific information
 //  for one single module
 //  @return boolean Return the state of function.

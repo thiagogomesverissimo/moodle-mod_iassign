@@ -118,13 +118,13 @@ function xmldb_iassign_install () {
               'ivph', 'ilm/iVProg/4.4.4/ivprog/', 'index.html', 800, 600,
               1, 1, 1, time(), $USER->id, time(),
               1, 0, 1)),
-      array_combine( // iHanoi 1.7 - HTML5 (newest version; without automatic re-evaluation, not implemented by this iLM)
+      array_combine( // iHanoi 1.7.1 - HTML5 (newest version; without automatic re-evaluation, not implemented by this iLM)
         array('name', 'url', 'version', 'type', 'description',
               'extension', 'file_jar', 'file_class', 'width', 'height',
               'enable', 'evaluate', 'reevaluate', 'timemodified', 'author', 'timecreated',
               'editingbehavior', 'submissionbehavior', 'action_buttons'),
-        array('iHanoi', 'http://www.matematica.br/ihanoi', '1.7', 'HTML5', '{"en":"interactive Tower os Hanoi (by LInE)", "pt_br":"Torres de Hanói (do LInE)"}',
-              'ihn', 'ilm/iHanoi/1.7/ihanoi/', 'index.html', 1140, 560,
+        array('iHanoi', 'http://www.matematica.br/ihanoi', '1.7.1', 'HTML5', '{"en":"interactive Tower os Hanoi (by LInE)", "pt_br":"Torres de Hanói (do LInE)"}',
+              'ihn', 'ilm/iHanoi/1.7.1/ihanoi/', 'index.html', 1140, 560,
               1, 1, 0, time(), $USER->id, time(),
               0, 0, 1))
       );

@@ -78,6 +78,7 @@ class mod_iassign_form extends moodleform {
       if ($current_ilm)
         $all_ilm[$current_ilmid] = $current_ilm;
       }
+    $all_ilm = iassign_newest_ilms($all_ilm, $current_ilmid); // never list two versions of the same iLM
     $iassigns = $DB->get_records('iassign_statement', array('iassignid' => $COURSE->iassignid));
 
     if ($all_ilm) {
@@ -335,12 +336,12 @@ class mod_iassign_form extends moodleform {
       $code_javascript .= ' <script>  document.forms["mform1"].iassign_ilmid.value = ' . $iassign_ilmid . '</script>' . "\n";
       }
     else
-    if ($ilms) { // new exercise: try the last iLM used (otherwise the first one), in its newest version
+    if ($ilms) { // new exercise: try the last iLM used (otherwise the first one); '$ilms' has only the newest versions
       if ($result_recent && isset($ilms[$result_recent->iassign_ilmid]))
         $default_ilm = $ilms[$result_recent->iassign_ilmid];
       else {
         $default_ilm = reset($ilms);
-        // The last iLM used could be a version now hidden: use another version of the same iLM
+        // The last iLM used could be a previous version, not listed: use the newest version of the same iLM
         $recent_ilm = $result_recent ? $DB->get_record('iassign_ilm', array('id' => $result_recent->iassign_ilmid)) : false;
         if ($recent_ilm) {
           foreach ($ilms as $ilm) {
@@ -350,10 +351,6 @@ class mod_iassign_form extends moodleform {
               }
             }
           }
-        }
-      foreach ($ilms as $ilm) {
-        if ($ilm->name == $default_ilm->name && $ilm->type == $default_ilm->type && version_compare($ilm->version, $default_ilm->version, '>'))
-          $default_ilm = $ilm;
         }
       $code_javascript .= ' <script>  document.forms["mform1"].iassign_ilmid.value = ' . $default_ilm->id . '</script>' . "\n";
       }
