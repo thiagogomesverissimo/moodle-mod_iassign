@@ -518,6 +518,47 @@ function xmldb_iassign_upgrade ($oldversion) {
       upgrade_mod_savepoint(true, 2026122405, 'iassign');
     }
 
+    if ($oldversion < 2026122406) {
+
+      // iHanoi 1.7: a new iLM, available to new exercises.
+      if (!$DB->record_exists('iassign_ilm', array('name' => 'iHanoi', 'version' => '1.7'))) {
+        $newentry = new stdClass();
+        $newentry->name = 'iHanoi';
+        $newentry->url = 'http://www.matematica.br/ihanoi';
+        $newentry->version = '1.7';
+        $newentry->type = 'HTML5';
+        $newentry->description = '{"en":"interactive Tower os Hanoi (by LInE)", "pt_br":"Torres de Hanói (do LInE)"}';
+        $newentry->extension = 'ihn';
+        $newentry->file_jar = 'ilm/iHanoi/1.7/ihanoi/';
+        $newentry->file_class = 'index.html';
+        $newentry->width = 1140;
+        $newentry->height = 560;
+        $newentry->enable = 1;
+        $newentry->evaluate = 1;
+        $newentry->reevaluate = 0; // automatic re-evaluation is not implemented by this iLM
+        $newentry->editingbehavior = 0;
+        $newentry->submissionbehavior = 0;
+        $newentry->action_buttons = 1;
+        $newentry->parent = 0;
+        $newentry->author = $USER->id;
+        $newentry->timecreated = time();
+        $newentry->timemodified = time();
+        $DB->insert_record('iassign_ilm', $newentry);
+        }
+
+      // Hide the previous versions (HTML5) to new exercises. Records and files are kept: existing exercises continue using them.
+      $newest = array('iVProg' => '4.4.4', 'iHanoi' => '1.7');
+      foreach ($newest as $name => $version) {
+        $previous = $DB->get_records('iassign_ilm', array('name' => $name, 'type' => 'HTML5', 'enable' => 1));
+        foreach ($previous as $ilm) {
+          if (version_compare($ilm->version, $version, '<'))
+            $DB->set_field('iassign_ilm', 'enable', 0, array('id' => $ilm->id));
+          }
+        }
+
+      upgrade_mod_savepoint(true, 2026122406, 'iassign');
+    }
+
 
   // log event -----------------------------------------------------
   if (class_exists('plugin_manager'))

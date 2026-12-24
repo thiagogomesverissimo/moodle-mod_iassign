@@ -338,8 +338,19 @@ class mod_iassign_form extends moodleform {
     if ($ilms) { // new exercise: try the last iLM used (otherwise the first one), in its newest version
       if ($result_recent && isset($ilms[$result_recent->iassign_ilmid]))
         $default_ilm = $ilms[$result_recent->iassign_ilmid];
-      else
+      else {
         $default_ilm = reset($ilms);
+        // The last iLM used could be a version now hidden: use another version of the same iLM
+        $recent_ilm = $result_recent ? $DB->get_record('iassign_ilm', array('id' => $result_recent->iassign_ilmid)) : false;
+        if ($recent_ilm) {
+          foreach ($ilms as $ilm) {
+            if ($ilm->name == $recent_ilm->name && $ilm->type == $recent_ilm->type) {
+              $default_ilm = $ilm;
+              break;
+              }
+            }
+          }
+        }
       foreach ($ilms as $ilm) {
         if ($ilm->name == $default_ilm->name && $ilm->type == $default_ilm->type && version_compare($ilm->version, $default_ilm->version, '>'))
           $default_ilm = $ilm;
