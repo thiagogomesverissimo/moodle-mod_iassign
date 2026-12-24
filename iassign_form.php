@@ -71,6 +71,13 @@ class mod_iassign_form extends moodleform {
        WHERE stm.iassignid = ias.id AND ias.course=:curso ORDER BY stm.id DESC LIMIT 1", $params);
 
     $all_ilm = $DB->get_records('iassign_ilm', array('enable' => 1)); // or use ./lib.php function: $all_ilm = search_iLM(1);
+    // Editing an exercise: its own iLM must always be available, even if it is now disabled to new exercises
+    $current_ilmid = empty($this->_customdata['iassign_ilmid']) ? 0 : $this->_customdata['iassign_ilmid'];
+    if ($current_ilmid && !isset($all_ilm[$current_ilmid])) {
+      $current_ilm = $DB->get_record('iassign_ilm', array('id' => $current_ilmid));
+      if ($current_ilm)
+        $all_ilm[$current_ilmid] = $current_ilm;
+      }
     $iassigns = $DB->get_records('iassign_statement', array('iassignid' => $COURSE->iassignid));
 
     if ($all_ilm) {
@@ -322,14 +329,22 @@ class mod_iassign_form extends moodleform {
     $ilm_select = $mform->addElement('selectgroups', 'iassign_ilmid', get_string('choose_iLM', 'iassign'), $selectElems);
     $mform->addHelpButton('iassign_ilmid', 'choose_iLM', 'iassign');
 
-    if (isset($this->_customdata['iassign_ilmid'])) { // if it is first acces, define 'iassign_ilmid'
-      // It is defined in "locallib.php:add_edit_iassign()": $mform = new mod_iassign_form(null, array('id'=>'mform1', 'iassign_ilmid'=>$param->iassign_ilmid));
-      $iassign_ilmid = $this->_customdata['iassign_ilmid'];
+    if ($current_ilmid) { // editing: keep the iLM (and its version) of the exercise
+      // It is defined in "locallib.php:add_edit_iassign()"
+      $iassign_ilmid = $current_ilmid;
       $code_javascript .= ' <script>  document.forms["mform1"].iassign_ilmid.value = ' . $iassign_ilmid . '</script>' . "\n";
       }
     else
-    if ($result_recent && isset($result_recent->iassign_ilmid)) { // try the last iLM used...
-      $code_javascript .= ' <script>  document.forms["mform1"].iassign_ilmid.value = ' . $result_recent->iassign_ilmid . '</script>' . "\n";
+    if ($ilms) { // new exercise: try the last iLM used (otherwise the first one), in its newest version
+      if ($result_recent && isset($ilms[$result_recent->iassign_ilmid]))
+        $default_ilm = $ilms[$result_recent->iassign_ilmid];
+      else
+        $default_ilm = reset($ilms);
+      foreach ($ilms as $ilm) {
+        if ($ilm->name == $default_ilm->name && $ilm->type == $default_ilm->type && version_compare($ilm->version, $default_ilm->version, '>'))
+          $default_ilm = $ilm;
+        }
+      $code_javascript .= ' <script>  document.forms["mform1"].iassign_ilmid.value = ' . $default_ilm->id . '</script>' . "\n";
       }
 
 

@@ -485,7 +485,39 @@ function xmldb_iassign_upgrade ($oldversion) {
       $updateentry->timemodified = time();
       $DB->update_record("iassign_ilm", $updateentry); // insert new iLM
     }
-    
+
+    if ($oldversion < 2026122405) {
+
+      // iVProg 4.4.4: a new iLM, available to new exercises.
+      // The previous version is kept (record and files), since the exercises already created continue using it.
+      if (!$DB->record_exists('iassign_ilm', array('name' => 'iVProg', 'version' => '4.4.4'))) {
+        $newentry = new stdClass();
+        $newentry->name = 'iVProg';
+        $newentry->url = 'http://www.usp.br/line/ivprog/';
+        $newentry->version = '4.4.4';
+        $newentry->type = 'HTML5';
+        $newentry->description = '{"en":"Visual Interactive Programming on the Internet (HTML)","pt_br":"Programação visual interativa na Internet"}';
+        $newentry->extension = 'ivph';
+        $newentry->file_jar = 'ilm/iVProg/4.4.4/ivprog/';
+        $newentry->file_class = 'index.html';
+        $newentry->width = 800;
+        $newentry->height = 600;
+        $newentry->enable = 1;
+        $newentry->evaluate = 1;
+        $newentry->reevaluate = 1;
+        $newentry->editingbehavior = 1;
+        $newentry->submissionbehavior = 0;
+        $newentry->action_buttons = 1;
+        $newentry->parent = 0;
+        $newentry->author = $USER->id;
+        $newentry->timecreated = time();
+        $newentry->timemodified = time();
+        $DB->insert_record('iassign_ilm', $newentry);
+        }
+
+      upgrade_mod_savepoint(true, 2026122405, 'iassign');
+    }
+
 
   // log event -----------------------------------------------------
   if (class_exists('plugin_manager'))

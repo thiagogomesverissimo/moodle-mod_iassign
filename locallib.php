@@ -712,6 +712,7 @@ class iassign {
     if (!has_capability('mod/iassign:runautoevaluate', $this->context, $USER->id))
       exit;
 
+    $PAGE->requires->jquery(); // the scripts of this page use the global '$'
     print $OUTPUT->header();
 
     $this->print_main_menu();
@@ -726,14 +727,14 @@ class iassign {
         <div class="modal-content">
           <div class="modal-header">
             <h5 class="modal-title" id="exampleModalLongTitle">'.get_string('delete', 'iassign').'</h5>
-            <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+            <button type="button" class="close" data-bs-dismiss="modal" aria-label="Close">
               <span aria-hidden="true">&times;</span>
             </button>
           </div>
           <div class="modal-body">' . get_string('all_submissions_manager_confirm', 'iassign') . '</div>
           <div class="modal-footer">
             <button type="button" onclick="confirm_delete()" class="btn btn-primary">'.get_string('confirm', 'iassign').'</button>
-            <button type="button" class="btn btn-secondary" data-dismiss="modal">'.get_string('cancel', 'iassign').'</button>
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">'.get_string('cancel', 'iassign').'</button>
           </div>
         </div>
       </div>
@@ -752,7 +753,7 @@ class iassign {
             sub_exercise = exercise;
             sub_el = el.closest("tr");
             if (!sub_el) sub_el = el.closest("a");
-            $("#modalConfirm").modal();
+            require(["bootstrap"], function(bootstrap) { bootstrap.Modal.getOrCreateInstance(document.getElementById("modalConfirm")).show(); });
             }
           function confirm_delete () {
             var url = "'.$enderecoPOST.'&action=delete_submissions";
@@ -760,7 +761,7 @@ class iassign {
             xhttp.open("GET", url + "&type=" + sub_type + "&item=" + sub_item + "&exercise=" + sub_exercise, true);
             xhttp.send();
 
-            $("#modalConfirm").modal("hide");
+            require(["bootstrap"], function(bootstrap) { bootstrap.Modal.getOrCreateInstance(document.getElementById("modalConfirm")).hide(); });
             if ($(sub_el).attr("href"))
               $($(sub_el).attr("href")).remove();
             if (sub_el) sub_el.remove();
@@ -799,7 +800,7 @@ class iassign {
       $iassign_ilm = $DB->get_record("iassign_ilm", array("id" => $exercise->iassign_ilmid));
 
       print '
-        <a href="#item-'.$exercise->id.'" class="list-group-item list-group-item-action h4" style="margin-top: 1rem;" data-toggle="collapse" onclick=\'$(".fa-caret-right, .fa-caret-down", this).toggleClass("fa-caret-right").toggleClass("fa-caret-down");\' > <i class="fa fa-caret-right"></i> ' 
+        <a href="#item-'.$exercise->id.'" class="list-group-item list-group-item-action h4" style="margin-top: 1rem;" data-bs-toggle="collapse" onclick=\'$(".fa-caret-right, .fa-caret-down", this).toggleClass("fa-caret-right").toggleClass("fa-caret-down");\' > <i class="fa fa-caret-right"></i> ' 
           . $exercise->name 
           . ' - ' . $iassign_ilm->name
           . '<i class="fa fa-times" onclick="event.stopPropagation(); delete_submission(\'exercise\', '
@@ -824,7 +825,7 @@ class iassign {
             }
           }
 
-        print '<a href="#item-'.$exercise->id.'-'.$student->userid.'" class="list-group-item list-group-item-action" data-toggle="collapse" onclick=\'$(".fa-caret-right, .fa-caret-down", this).toggleClass("fa-caret-right").toggleClass("fa-caret-down");\'>
+        print '<a href="#item-'.$exercise->id.'-'.$student->userid.'" class="list-group-item list-group-item-action" data-bs-toggle="collapse" onclick=\'$(".fa-caret-right, .fa-caret-down", this).toggleClass("fa-caret-right").toggleClass("fa-caret-down");\'>
               <i class="fa fa-caret-right"></i> ' . $student->firstname . ' ' . $student->lastname 
               . '<i class="fa fa-times" onclick="event.stopPropagation(); delete_submission(\'student\', '
               . $student->userid .', this, '.$exercise->id.')" style="color:#C62828; cursor: pointer; font-size: 1.5rem; float: right; margin-left: .5rem;" aria-hidden="true"></i>'
@@ -893,6 +894,7 @@ class iassign {
         " WHERE s.contextid = :contextid AND s.userid = a.id AND s.roleid = :roleid " .
         " ORDER BY a.firstname ASC,a.lastname ASC", $params_temp);
 
+    $PAGE->requires->jquery(); // the scripts of this page use the global '$'
     print $OUTPUT->header();
 
     $this->print_main_menu();
@@ -913,9 +915,9 @@ class iassign {
           }
       } else {
         if ($matches[0][0]) {
-          print '<li id="li-item-'.$exercise->id.'"> <i onmouseenter="$(\'#li-item-'.$exercise->id.'\').find(\'i\').tooltip(\'show\');" class="fa fa-times without-reevaluator" style="font-size: 1.1em;color: red;margin-bottom: .7em;margin-left: -1.3em;margin-right: .58em;" data-toggle="tooltip" data-original-title="'.get_string('auto_evaluate_missing', 'iassign').'"></i>' . $exercise->name . '</li>';
+          print '<li id="li-item-'.$exercise->id.'"> <i class="fa fa-times without-reevaluator" style="font-size: 1.1em;color: red;margin-bottom: .7em;margin-left: -1.3em;margin-right: .58em;" data-bs-toggle="tooltip" title="'.get_string('auto_evaluate_missing', 'iassign').'"></i>' . $exercise->name . '</li>';
         } else {
-          print '<li id="li-item-'.$exercise->id.'">  <i onmouseenter="$(\'#li-item-'.$exercise->id.'\').find(\'i\').tooltip(\'show\');" class="fa fa-times without-reevaluator" style="font-size: 1.1em;color: red;margin-bottom: .7em;margin-left: -1.3em;margin-right: .58em;" data-toggle="tooltip" data-original-title="'.get_string('auto_evaluate_missing', 'iassign').'"></i>(' . $exercise->id . ') - ' . $exercise->name . '</li>';
+          print '<li id="li-item-'.$exercise->id.'">  <i class="fa fa-times without-reevaluator" style="font-size: 1.1em;color: red;margin-bottom: .7em;margin-left: -1.3em;margin-right: .58em;" data-bs-toggle="tooltip" title="'.get_string('auto_evaluate_missing', 'iassign').'"></i>(' . $exercise->id . ') - ' . $exercise->name . '</li>';
           }
         }
       }
@@ -1113,9 +1115,8 @@ class iassign {
     function updateProgressBar () {
       if (stoped) return;
 
-      var temp = (count_steps * value_by_step)|0;
       count_steps ++;
-      temp = temp > 100 ? 100 : temp;
+      var temp = count_steps >= total_submissions ? 100 : (count_steps * value_by_step)|0;
       $(".progress-bar").css("width", temp + "%").text(temp + "%");
       if (temp >= 100) {
         $(".progress-bar").removeClass("progress-bar-animated progress-bar-striped");
@@ -1136,8 +1137,7 @@ class iassign {
       var id_t = "std_" + students[actual_student] + "_ex_" + selected_exercises[actual_exercise];
 
       if (grade == null) {
-        $("#"+id_t).html(\'<i class="fa fa-circle-o text-muted" aria-hidden="true" style="font-size: 2em;" data-toggle="tooltip" data-original-title="'.get_string('not_post', 'iassign').'"></i>\');
-        $("#"+id_t).find(\'[data-toggle="tooltip"]\').tooltip();
+        $("#"+id_t).html(\'<i class="fa fa-circle-o text-muted" aria-hidden="true" style="font-size: 2em;" data-bs-toggle="tooltip" title="'.get_string('not_post', 'iassign').'"></i>\');
       } else {
         // Verify if the re-evaluation grade is the of that one registered:
         var actual_value = 0;
@@ -1160,7 +1160,7 @@ class iassign {
           switch (grade) {
             case -1:
               // Test-cases are empty:
-              $("#"+id_t).html(\'<i data-toggle="modal" class="details-button" data-target="#exampleModalCenter"><i class="fa fa-times-circle-o fa-6" aria-hidden="true" style="color: #ef5151; font-size: 2em; cursor: pointer;" data-toggle="tooltip" data-original-title="'.get_string('auto_evaluate_msg_t_empty_cases', 'iassign').'"></i></i>\');
+              $("#"+id_t).html(\'<i data-bs-toggle="modal" class="details-button" data-bs-target="#exampleModalCenter"><i class="fa fa-times-circle-o fa-6" aria-hidden="true" style="color: #ef5151; font-size: 2em; cursor: pointer;" data-bs-toggle="tooltip" title="'.get_string('auto_evaluate_msg_t_empty_cases', 'iassign').'"></i></i>\');
               var mm = actual_exercise;
               $("#"+id_t).find(".details-button").click(function(e) {
                 $(".modal-body").html(\'<table class="table"><tr><td style="width: 30%;">'.get_string('exercise', 'iassign').':</td><td>\'+$("#label_ex_"+selected_exercises[mm]).text()+\'</td></tr><tr><td style="width: 30%;">'.get_string('student', 'iassign').'</td><td>\'+$(this).closest("tr").find(".student-name").text()+\'</td></tr><tr><td style="width: 30%;" colspan="2"><b>'.get_string('auto_result', 'iassign').'</b><br>'.get_string('auto_evaluate_msg_empty_cases', 'iassign').'</td></tr></table>\');
@@ -1168,7 +1168,7 @@ class iassign {
               break;
             case -2:
               // Test-cases were manually altered by the student (fraud!):
-              $("#"+id_t).html(\'<i data-toggle="modal" class="details-button" data-target="#exampleModalCenter"><i class="fa fa-times-circle-o fa-6" aria-hidden="true" style="color: #ef5151; font-size: 2em; cursor: pointer;" data-toggle="tooltip" data-original-title="'.get_string('auto_evaluate_msg_t_diff_cases', 'iassign').'"></i></i>\');
+              $("#"+id_t).html(\'<i data-bs-toggle="modal" class="details-button" data-bs-target="#exampleModalCenter"><i class="fa fa-times-circle-o fa-6" aria-hidden="true" style="color: #ef5151; font-size: 2em; cursor: pointer;" data-bs-toggle="tooltip" title="'.get_string('auto_evaluate_msg_t_diff_cases', 'iassign').'"></i></i>\');
               var mm = actual_exercise;
               $("#"+id_t).find(".details-button").click(function(e) {
                 $(".modal-body").html(\'<table class="table"><tr><td style="width: 30%;">'.get_string('exercise', 'iassign').':</td><td>\'+$("#label_ex_"+selected_exercises[mm]).text()+\'</td></tr><tr><td style="width: 30%;">'.get_string('student', 'iassign').'</td><td>\'+$(this).closest("tr").find(".student-name").text()+"</td></tr><tr><td style=\'width: 30%;\' colspan=\'2\'><b>'.get_string('auto_result', 'iassign').'</b><br>'.get_string('auto_evaluate_msg_diff_cases', 'iassign').'</td></tr></table>");
@@ -1181,7 +1181,7 @@ class iassign {
               break;
             case -5:
               // Execution failed:
-              $("#"+id_t).html(\'<i data-toggle="modal" class="details-button" data-target="#exampleModalCenter"><i class="fa fa-times-circle-o fa-6" aria-hidden="true" style="color: #ef5151; font-size: 2em; cursor: pointer;" data-toggle="tooltip" data-original-title="'.get_string('auto_evaluate_msg_t_fail', 'iassign').'"></i></i>\');
+              $("#"+id_t).html(\'<i data-bs-toggle="modal" class="details-button" data-bs-target="#exampleModalCenter"><i class="fa fa-times-circle-o fa-6" aria-hidden="true" style="color: #ef5151; font-size: 2em; cursor: pointer;" data-bs-toggle="tooltip" title="'.get_string('auto_evaluate_msg_t_fail', 'iassign').'"></i></i>\');
               var mm = actual_exercise;
               //AJAX
               $("#"+id_t).find(".details-button").click(function(e) {
@@ -1191,21 +1191,20 @@ class iassign {
             case -6: // iLM not answering was detected in "verifyBreak()"
               // The iLM are not answering:
               //AJAX
-              $("#"+id_t).html(\'<i data-toggle="modal" class="details-button" data-target="#exampleModalCenter"><i class="fa fa-clock-o fa-6" aria-hidden="true" style="color: orange; font-size: 2em; cursor: pointer;" data-toggle="tooltip" data-original-title="'.get_string('auto_evaluate_title_time', 'iassign').'"></i></i>\');
+              $("#"+id_t).html(\'<i data-bs-toggle="modal" class="details-button" data-bs-target="#exampleModalCenter"><i class="fa fa-clock-o fa-6" aria-hidden="true" style="color: orange; font-size: 2em; cursor: pointer;" data-bs-toggle="tooltip" title="'.get_string('auto_evaluate_title_time', 'iassign').'"></i></i>\');
               $("#"+id_t).find(".details-button").click(function(e) {
                 $(".modal-body").html(\'<table class="table"><tr><td style="width: 30%;">' . get_string('auto_evaluate_msg_time', 'iassign') . '</td></tr></table>\');
               });
               break;
             }
           //AJAX
-          $("#"+id_t).find(\'[data-toggle="tooltip"]\').tooltip();
 
         } else {
           grade = Math.round(grade * actual_value * 100) / 100; // iLM returns a value between 0 and 1: use the exercise scale
           if ((grade) == (actual_student_grade)) {
-            $("#"+id_t).html(\'<i class="fa fa-check-circle-o text-success" aria-hidden="true" style="font-size: 2em;" data-toggle="tooltip" data-original-title="'.get_string('auto_evaluate_ok', 'iassign').'"></i>\');
+            $("#"+id_t).html(\'<i class="fa fa-check-circle-o text-success" aria-hidden="true" style="font-size: 2em;" data-bs-toggle="tooltip" title="'.get_string('auto_evaluate_ok', 'iassign').'"></i>\');
           } else { // Notas diferem:
-            $("#"+id_t).html(\'<i data-toggle="modal" class="details-button" data-target="#exampleModalCenter"><i class="fa fa-exclamation-circle text-warning" aria-hidden="true" style="font-size: 2em; cursor: pointer;" data-toggle="tooltip" data-original-title="'.get_string('auto_evaluate_different_grades', 'iassign').'"></i></i>\');
+            $("#"+id_t).html(\'<i data-bs-toggle="modal" class="details-button" data-bs-target="#exampleModalCenter"><i class="fa fa-exclamation-circle text-warning" aria-hidden="true" style="font-size: 2em; cursor: pointer;" data-bs-toggle="tooltip" title="'.get_string('auto_evaluate_different_grades', 'iassign').'"></i></i>\');
             var mm = actual_exercise;
             //AJAX
             $("#"+id_t).find(".details-button").click(function(e) {
@@ -1222,21 +1221,20 @@ class iassign {
 
             }
           //AJAX
-          $("#"+id_t).find(\'[data-toggle="tooltip"]\').tooltip();
           }
         }
 
       updateProgressBar();
 
       // Does it must continue in the same exercise or stop?
-      if (actual_student < students.length) {
+      if (actual_student + 1 < students.length) {
         actual_student ++;
         run_individual_evaluation();
       } else {
 
         actual_student = 0;
         // Does it go to next exercise or is it finished?
-        if (actual_exercise < selected_exercises.length) {
+        if (actual_exercise + 1 < selected_exercises.length) {
           actual_exercise++;
           run_individual_evaluation();
         } else {
@@ -1256,8 +1254,9 @@ class iassign {
           $.ajax({
             dataType: "html",
             url: "' . $CFG->wwwroot . '/mod/iassign/view.php?action=get_teacher_exercise&id=' . $this->cm->id . '&iassign_exercise="+exercises[i],
+            context: { position: selected_exercises.indexOf(exercises[i]) }, // the answers could arrive in any order
             success: function(d) { // variable "d" has the iLM content
-              original_propositions[count] = d; // exercise original content
+              original_propositions[this.position] = d; // exercise original content
               count ++;
 
               if (count == selected_exercises.length) {
@@ -1312,7 +1311,7 @@ var exercises = [ '; // '
         <div class="modal-content">
           <div class="modal-header">
             <h5 class="modal-title" id="exampleModalLongTitle">' . get_string('auto_evaluate_details', 'iassign') . '</h5>
-            <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+            <button type="button" class="close" data-bs-dismiss="modal" aria-label="Close">
               <span aria-hidden="true">&times;</span>
             </button>
           </div>
@@ -1320,7 +1319,7 @@ var exercises = [ '; // '
             ...
           </div>
           <div class="modal-footer">
-            <button type="button" class="btn btn-secondary" data-dismiss="modal">' . get_string('close', 'iassign') . '</button>
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">' . get_string('close', 'iassign') . '</button>
           </div>
         </div>
       </div>
@@ -2428,7 +2427,7 @@ var exercises = [ '; // '
     if (isset($param->iassign_ilmid)) {
       // array is additional atributes to 'form'
       // 'special_param1 == 1' => script of iGeom : <select class="custom-select" name="special_param1" id="id_special_param1"> "Assignment with script(algorithm)? (Applicable only to iGeom iLM)"
-      $mform = new mod_iassign_form(null, array('special_param1'=>$param->special_param1), 'post', null, array('id'=>'mform1', 'iassign_ilmid'=>$param->iassign_ilmid), true, null);
+      $mform = new mod_iassign_form(null, array('special_param1'=>$param->special_param1, 'iassign_ilmid'=>$param->iassign_ilmid), 'post', null, array('id'=>'mform1'), true, null);
       }
     else {
       $mform = new mod_iassign_form(null, null, null, null, array('id'=>'mform1')); // ./mod/iassign/iassign_form.php
@@ -4547,7 +4546,7 @@ var exercises = [ '; // '
       print '<a href="'.$url_help.'" class="btn btn-outline-primary"><i class="fa fa-question-circle" aria-hidden="true"></i> '.get_string('help_ilm', 'iassign').'</a>';
 
       print '<div class="btn-group"><div class="btn-group">
-              <a href="'.$url_report.'" class="btn btn-outline-primary '.($actual_action == 'report' || $actual_action == 'stats' || $actual_action == 'all_submissions' ? 'active' : '').' dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+              <a href="'.$url_report.'" class="btn btn-outline-primary '.($actual_action == 'report' || $actual_action == 'stats' || $actual_action == 'all_submissions' ? 'active' : '').' dropdown-toggle" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
               <i class="fa fa-bar-chart" aria-hidden="true"></i> '.get_string('report', 'iassign').'</a>
               <div class="dropdown-menu">
                 <a href="'.$url_report.'" class=" '.($actual_action == 'report' ? 'active' : ''). ' dropdown-item"><i class="fa fa-bar-chart" aria-hidden="true"></i> '.get_string('home', 'iassign').'</a>
@@ -4579,7 +4578,7 @@ var exercises = [ '; // '
       print '<a href="'.$url_add.'" class="btn btn-success"><i class="fa fa-plus" aria-hidden="true"></i> '.get_string('add_iassign', 'iassign').'</a>';
 
       print '
-      <button type="button" class="btn btn-success dropdown-toggle dropdown-toggle-split" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+      <button type="button" class="btn btn-success dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
       </button>
       <div class="dropdown-menu">
         <a class="dropdown-item" href="'.$url_import_activity.'">'.get_string('import_activity', 'iassign').'</a>
@@ -4690,26 +4689,6 @@ var exercises = [ '; // '
         print $OUTPUT->notification(get_string('no_activity', 'iassign'), 'notifysuccess');
         }
 
-    if (count($iassign_list) > 5 && !(has_capability('mod/iassign:submitiassign', $this->context, $USER->id))) {
-      if (has_capability('mod/iassign:viewiassignall', $this->context, $USER->id)) {
-        print $OUTPUT->box_start();
-        print '<table width=100% border=0><tr>' . "\n";
-        print '<td width=10% align="left">' . "\n";
-        print $link_report;
-        print '</td>' . "\n";
-        print '</tr></table>' . "\n";
-        print $OUTPUT->box_end();
-        } // if (has_capability('mod/iassign:viewiassignall', $this->context, $USER->id))
-      if (has_capability('mod/iassign:editiassign', $this->context, $USER->id)) {
-        print $OUTPUT->box_start();
-        print '<table width=100% border=0><tr>' . "\n";
-        print '<td align="left">' . "\n";
-        print $link_add;
-        print '</td>' . "\n";
-        print '</tr></table>' . "\n";
-        print $OUTPUT->box_end();
-        } // if (has_capability('mod/iassign:editiassign', $this->context, $USER->id))
-      } // if (count($iassign_list) > 5 && !(has_capability('mod/iassign:submitiassign', $this->context, $USER->id)))
 
       // if (has_capability('mod/iassign:submitiassign', $this->context, $USER->id))
       //   $this->view_legend_icons();
@@ -5780,7 +5759,7 @@ class activity {
     }
     </script>';
     
-    $output .= '<span tabindex="0" data-toggle="tooltip" title="'.get_string('enable_disable_columns', 'iassign').'" style="float: right"> <i id="columnsbutton" onclick="toggleColumns()" class="fa fa-columns" style="font-size: 1.5rem;" aria-hidden="true" role="button"></i></span>';
+    $output .= '<span tabindex="0" data-bs-toggle="tooltip" title="'.get_string('enable_disable_columns', 'iassign').'" style="float: right"> <i id="columnsbutton" onclick="toggleColumns()" class="fa fa-columns" style="font-size: 1.5rem;" aria-hidden="true" role="button"></i></span>';
 
     return $output;
   }
