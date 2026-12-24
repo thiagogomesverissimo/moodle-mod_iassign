@@ -71,18 +71,6 @@ class iassign_deleted extends \core\event\base {
   }
 
   /**
-   * Return the legacy event log data.
-   *
-   * @return array|null
-   */
-  public function get_legacy_logdata () {
-
-    return array($this->courseid, 'iassign', 'delete iassign',
-      "view.php?id={$this->contextinstanceid}",
-      $this->objectid, $this->contextinstanceid);
-  }
-
-  /**
    * Custom validation.
    *
    * @throws \coding_exception

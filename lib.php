@@ -173,7 +173,7 @@ function iassign_grade_item ($iassign) {
   $iassign->grade = 0;
   $grades = NULL;
 
-  if (array_key_exists('cmidnumber', $iassign)) { //it may not be always present
+  if (isset($iassign->cmidnumber)) { //it may not be always present
     $params = array('itemname' => $iassign->name, 'idnumber' => $iassign->cmidnumber);
     }
   else {
@@ -182,7 +182,7 @@ function iassign_grade_item ($iassign) {
 
   if ($iassign->grade > 0) {
     $params['gradetype'] = GRADE_TYPE_VALUE;
-    $params['gradiLMx'] = $iassign->grade;
+    $params['grademax'] = $iassign->grade;
     $params['grademin'] = 0;
     }
   else {
@@ -237,40 +237,8 @@ function iassign_update_instance ($data, $mform) {
 /// Update an item in grade of activities iAssign. 
 //  @param int $iassignid Id to activities iAssign
 function iassign_grade_item_update ($iassignid) {
-  global $USER, $CFG, $COURSE, $DB, $OUTPUT;
-  require_once($CFG->libdir . '/gradelib.php');
-  // $sum_grade = $DB->get_records_sql("SELECT SUM(grade) as total FROM {$CFG->prefix}iassign_statement s WHERE s.iassignid = '$iassignid' AND s.type_iassign=3");
-
-  $sum_grade = 0;
-  $grade = $DB->get_records('iassign_statement', array('iassignid' => $iassignid, 'type_iassign' => 3));
-  foreach ($grade as $tmp) {
-    $sum_grade += $tmp->grade;
-    }
-
-  $grade_iassign = $DB->get_record("iassign", array("id" => $iassignid));
-  $grades = NULL;
-  $params = array('itemname' => $grade_iassign->name);
-  $params['iteminstance'] = $iassignid;
-  $params['gradetype'] = GRADE_TYPE_VALUE;
-  if ($sum_grade != 0) {
-    $params['gradiLMx'] = $sum_grade;
-    $params['rawgradiLMx'] = $sum_grade;
-    }
-  else {
-    $params['gradiLMx'] = 0;
-    $params['rawgradiLMx'] = 0;
-    }
-  $params['grademin'] = 0;
-
-  grade_update('mod/iassign', $grade_iassign->course, 'mod', 'iassign', $iassignid, 0, $grades, $params);
-
-  $grades = $DB->get_records('grade_grades', array('itemid' => $iassignid));
-  if ($grades) {
-    foreach ($grades as $grade) {
-      $grade->rawgradiLMx = $params['rawgradiLMx'];
-      $DB->update_record("grade_grades", $grade);
-      }
-    }
+  // The maximum grade is the sum of the exercises; Moodle recalculates the students' grades when it changes
+  iassign::update_grade_iassign($iassignid);
   }
 
 
@@ -293,7 +261,7 @@ function iassign_delete_instance ($id) {
         foreach ($iassign_statements_submissions as $iassign_statements_submission) {
           $DB->delete_records('iassign_submission_comment', array('iassign_submissionid' => $iassign_statements_submission->id));
           }
-        $DB->delete_records("iassign_submission ", array("iassign_statementid" => $iassign_statement->id));
+        $DB->delete_records("iassign_submission", array("iassign_statementid" => $iassign_statement->id));
         }
       }
     $DB->delete_records("iassign_statement", array("iassignid" => $iassign->id));
@@ -402,7 +370,8 @@ function iassign_scale_used ($iassignid, $scaleid) {
 //  @param $scaleid int
 //  @return boolean True if the scale is used by any ia
 function iassign_scale_used_anywhere ($scaleid) {
-  if ($scaleid and record_exists('iassign', 'grade', -$scaleid)) {
+  global $DB;
+  if ($scaleid and $DB->record_exists('iassign', array('grade' => -$scaleid))) {
     return true;
     }
   else {

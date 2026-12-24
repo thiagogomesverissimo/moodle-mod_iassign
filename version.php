@@ -89,8 +89,8 @@ defined('MOODLE_INTERNAL') || die();
 // v 1.1 2016/02/13 (2.1.88 2016021300)
 // v 1.0 2012/10/16
 $plugin->component = 'mod_iassign';  // Full name of the plugin (used for diagnostics)
-$plugin->release = '1.0.2'; // Human-readable version name
-$plugin->version = 2026122402;       // The current module version (Date: YYYYMMDDXX)
+$plugin->release = '1.0.3'; // Human-readable version name
+$plugin->version = 2026122403;       // The current module version (Date: YYYYMMDDXX)
 $plugin->requires = 2026100502;      // Requires this Moodle version since 3.0.0)
 $plugin->supported = [503, 503]; // Suporta Moodle 5.3
 $plugin->maturity = MATURITY_STABLE; // How stable the plugin is: MATURITY_ALPHA, MATURITY_BETA, MATURITY_RC, MATURITY_STABLE (Moodle 2.0 and above)

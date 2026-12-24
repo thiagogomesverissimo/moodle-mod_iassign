@@ -119,35 +119,38 @@ class restore_iassign_activity_structure_step extends restore_activity_structure
   protected function after_execute () {
     global $CFG, $DB;
 
-    $this->add_related_files('mod_iassign', 'exercise', null);
+    // The 'itemid' of the exercise file is the id of its 'iassign_statement'
+    $this->add_related_files('mod_iassign', 'exercise', 'iassign_statement');
 
     $fs = get_file_storage();
+    $contextid = $this->task->get_contextid();
+    $iassign_ilms = $DB->get_records('iassign_ilm', array('parent' => 0, 'enable' => 1));
 
-    $iassigns = $DB->get_records('iassign', array('course' => $this->get_courseid()));
-    foreach ($iassigns as $iassign) {
-      $iassign_statements = $DB->get_records('iassign_statement', array('iassignid' => $iassign->id));
-      foreach ($iassign_statements as $iassign_statement) {
-        $files = $DB->get_records('files', array('component' => 'mod_iassign', 'filearea' => 'exercise', 'itemid' => $iassign_statement->file));
-        if($files) {
-          $filename = array();
-          foreach ($files as $value) {
-            if($value->filename != '.') {
-              $filename = explode(".", $value->filename);
-            }
-          }
-          $extension = "";
-          if(count($filename) > 1)
-            $extension = strtolower($filename[count($filename) - 1]);
+    $iassign_statements = $DB->get_records('iassign_statement', array('iassignid' => $this->task->get_activityid()));
+    foreach ($iassign_statements as $iassign_statement) {
+      $iassign_statement->filesid = $iassign_statement->id;
 
-          $iassign_ilms = $DB->get_records('iassign_ilm', array('parent' => 0, 'enable' => 1));
+      // The exercises this one depends on have new ids
+      $dependency = '';
+      foreach (explode(';', (string) $iassign_statement->dependency) as $oldid) {
+        if (!empty($oldid) && ($newid = $this->get_mappingid('iassign_statement', $oldid)))
+          $dependency .= $newid . ';';
+      }
+      $iassign_statement->dependency = ($dependency == '') ? 0 : $dependency;
+
+      // In another Moodle the iLM could have a different id: find it by the file extension
+      $files = $fs->get_area_files($contextid, 'mod_iassign', 'exercise', $iassign_statement->id, 'id', false);
+      if ($files) {
+        $extension = strtolower(pathinfo(reset($files)->get_filename(), PATHINFO_EXTENSION));
+        $current = $DB->get_record('iassign_ilm', array('id' => $iassign_statement->iassign_ilmid));
+        if (!$current || !in_array($extension, explode(',', $current->extension))) {
           foreach ($iassign_ilms as $iassign_ilm) {
-            $extensions = explode(",", $iassign_ilm->extension);
-            if(in_array($extension, $extensions))
+            if (in_array($extension, explode(',', $iassign_ilm->extension)))
               $iassign_statement->iassign_ilmid = $iassign_ilm->id;
           }
-          $DB->update_record("iassign_statement", $iassign_statement);
         }
       }
+      $DB->update_record('iassign_statement', $iassign_statement);
     }
   }
 

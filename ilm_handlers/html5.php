@@ -784,7 +784,7 @@ class html5 implements ilm_handle {
           // After trying to extract, occurring error, erase ZIP file:
           unlink($destination);
 
-          print_error('error_add_ilm_zip', 'iassign');
+          throw new \moodle_exception('error_add_ilm_zip', 'iassign');
           }
 
         return $dir;
@@ -820,7 +820,7 @@ class html5 implements ilm_handle {
 
       if (empty($file_jar)) {
         $msg_error = get_string('error_add_ilm', 'iassign') . "<br/>In new_ilm: file_jar empty, files_extract=" . $files_extract . "<br/>\n";
-        print_error($msg_error);
+        throw new \moodle_exception($msg_error);
         //xx print_error('error_add_ilm', 'iassign');
         //print("New file = " . file_jar . "<br/>");	  
         }
@@ -873,7 +873,7 @@ class html5 implements ilm_handle {
             $newentry->id = $DB->insert_record("iassign_ilm", $newentry);
 
             if (!$newentry->id) {
-              print_error('error_add_param', 'iassign');
+              throw new \moodle_exception('error_add_param', 'iassign');
               }
             }
           }
@@ -912,7 +912,7 @@ class html5 implements ilm_handle {
 
       if (empty($file_jar)) {
         $msg_error = get_string('error_add_ilm', 'iassign') . "<br/>In import_ilm: file_jar empty, files_extract=" . $files_extract . "<br/>\n";
-        print_error($msg_error);
+        throw new \moodle_exception($msg_error);
         //xx print_error('error_add_ilm', 'iassign');
         //print("Import file = " . file_jar . "<br/>");	  
         }	
@@ -961,7 +961,7 @@ class html5 implements ilm_handle {
             $newentry->id = $DB->insert_record("iassign_ilm", $newentry);
 
             if (!$newentry->id) {
-              print_error('error_add_param', 'iassign');
+              throw new \moodle_exception('error_add_param', 'iassign');
               }
             }
           } // if ($application_xml->params->param)

@@ -56,7 +56,7 @@ class ilm_manager_form extends moodleform {
     function open_online_ilm(ilmid) {
       if (ilmid == null || ilmid == '')
 	ilmid = document.getElementById('id_iassign_ilmid').value;
-	dirid = document.forms[0].dirid.value;
+	dirid = document.querySelector('input[name=dirid]').value;
 	window.location='$CFG->wwwroot/mod/iassign/ilm_manager.php?from=" . $from . "&id=" . $id . "&action=new&ilmid='+ilmid+'&dirid='+dirid;
         }
   //]]>

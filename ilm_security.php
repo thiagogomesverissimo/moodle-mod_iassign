@@ -77,7 +77,7 @@ class ilm_security {
   //  @param int $iassign_statement_activity_itemid Id of iassign statement, when from iLM 'preview' (there is none activity), -1
   //  @param Object $file File in use in activity
   //  @return int Return the id of log
-  static function write_iLM_security ($userid, $timecreated, $iassign_statementid = -1, $content_or_id_from_ilm_security) { // subst. de locallib!
+  static function write_iLM_security ($userid, $timecreated, $iassign_statementid, $content_or_id_from_ilm_security) { // subst. de locallib!
     global $DB;
     $newentry = new stdClass();
     $newentry->iassign_statementid = $iassign_statementid; // when came from iLM previw => there is none activity, use -1
@@ -87,7 +87,7 @@ class ilm_security {
     $newentry->view = 1;
     $id_iLM_security = $DB->insert_record("iassign_security", $newentry);
     if (!$id_iLM_security) {
-      print_error('error_security', 'iassign'); // ./lib/setuplib.php: moodle_exception thrown
+      throw new \moodle_exception('error_security', 'iassign'); // ./lib/setuplib.php: moodle_exception thrown
       }
     //D echo "ilm_security.php: write_iLM_security(...): acabou de inserir em 'iassign_security' (id_iLM_security=$id_iLM_security)<br/>\n";
     //D echo "ilm_security.php: write_iLM_security(...): file=" . $content_or_id_from_ilm_security . "<br/>\n";

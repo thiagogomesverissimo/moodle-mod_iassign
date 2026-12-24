@@ -145,6 +145,8 @@ class iassign {
   var $bottonPost;
   var $write_solution;
   var $view_iassign;
+  var $coursecontext;
+  var $return;
 
   // 3.1 update PHP 7.0 compatibility for all moodle versions
   //D public function iassign($iassign, $cm, $course) { self::__construct($iassign, $cm, $course); }
@@ -182,7 +184,7 @@ class iassign {
       $this->course = $COURSE;
       }
     else if (!$this->course = $DB->get_record('course', array('id' => $this->cm->course))) {
-      print_error('invalidid', 'iassign');
+      throw new \moodle_exception('invalidid', 'iassign');
       }
     $this->coursecontext = context_course::instance($this->course->id);
 
@@ -190,7 +192,7 @@ class iassign {
       $this->iassign = $iassign;
       }
     else if (!$this->iassign = $DB->get_record('iassign', array('id' => $this->cm->instance))) {
-      print_error('invalidid', 'iassign');
+      throw new \moodle_exception('invalidid', 'iassign');
       }
 
     $USER->context = context_module::instance($this->cm->id);
@@ -397,6 +399,7 @@ class iassign {
 
     // Update the iassign_submission
     $DB->update_record("iassign_submission", $update_entry);
+    $this->update_grade_student($student, $exercise, $this->iassign->id); // keep the gradebook synchronized
     }
 
 
@@ -1198,7 +1201,7 @@ class iassign {
           $("#"+id_t).find(\'[data-toggle="tooltip"]\').tooltip();
 
         } else {
-          console.log((grade), (actual_student_grade));
+          grade = Math.round(grade * actual_value * 100) / 100; // iLM returns a value between 0 and 1: use the exercise scale
           if ((grade) == (actual_student_grade)) {
             $("#"+id_t).html(\'<i class="fa fa-check-circle-o text-success" aria-hidden="true" style="font-size: 2em;" data-toggle="tooltip" data-original-title="'.get_string('auto_evaluate_ok', 'iassign').'"></i>\');
           } else { // Notas diferem:
@@ -1206,7 +1209,7 @@ class iassign {
             var mm = actual_exercise;
             //AJAX
             $("#"+id_t).find(".details-button").click(function(e) {
-              $(".modal-body").html(\'<table class="table"><tr><td style="width: 30%;">'.get_string('exercise', 'iassign').':</td><td>\'+$("#label_ex_"+selected_exercises[mm]).text()+\'</td></tr><tr><td style="width: 30%;">'.get_string('student', 'iassign').'</td><td>\'+$(this).closest("tr").find(".student-name").text()+\'</td></tr><tr><td style="width: 30%;">'.get_string('auto_evaluate_grade_registered', 'iassign').'</td><td>\'+(actual_student_grade*grade)+\'</td></tr><tr><td style="width: 30%;"><b>'.get_string('auto_evaluate_grade_new', 'iassign').'</b></td><td>\'+(grade * actual_value)+\'</td></tr><tr><td colspan="2">'.get_string('auto_evaluate_msg_grade_update', 'iassign').'</tr></table>\');
+              $(".modal-body").html(\'<table class="table"><tr><td style="width: 30%;">'.get_string('exercise', 'iassign').':</td><td>\'+$("#label_ex_"+selected_exercises[mm]).text()+\'</td></tr><tr><td style="width: 30%;">'.get_string('student', 'iassign').'</td><td>\'+$(this).closest("tr").find(".student-name").text()+\'</td></tr><tr><td style="width: 30%;">'.get_string('auto_evaluate_grade_registered', 'iassign').'</td><td>\'+(actual_student_grade)+\'</td></tr><tr><td style="width: 30%;"><b>'.get_string('auto_evaluate_grade_new', 'iassign').'</b></td><td>\'+(grade)+\'</td></tr><tr><td colspan="2">'.get_string('auto_evaluate_msg_grade_update', 'iassign').'</tr></table>\');
             });
 
             //AJAX
@@ -1366,6 +1369,10 @@ var exercises = [ '; // '
     // Update the iassign_statement
     $DB->update_record("iassign_statement", $update_entry_new_iassign);
 
+    // The maximum grade of both blocks changed
+    self::update_grade_iassign($this->iassign->id);
+    self::update_grade_iassign($iassign_destiny);
+
     // Update file context
     $c_i = context_module::instance($this->cm->id);
     $ret = get_coursemodule_from_id("iassign", $c_i->instanceid);
@@ -1466,11 +1473,26 @@ var exercises = [ '; // '
       }
 
     // log event --------------------------------------------------------------------------------------
+    self::update_grade_iassign($this->iassign->id); // the maximum grade is the sum of all exercises
     iassign_log::add_log('duplicate_iassign_exercise', 'name: ' . $author->firstname, $id_, $this->cm->id);
 
     $this->return_home_course('duplicated_activity');
     exit;
     }
+
+  /// Get a submission of this iAssign block, only if the current user can see it (its author or an evaluator)
+  //  @param int $submission_id Id in table '*_iassign_submission'
+  //  @return object The submission (throws an exception if it is not allowed)
+  function get_allowed_submission ($submission_id) {
+    global $DB, $USER;
+    $submission = $DB->get_record('iassign_submission', array('id' => $submission_id), '*', MUST_EXIST);
+    if (!$DB->record_exists('iassign_statement', array('id' => $submission->iassign_statementid, 'iassignid' => $this->iassign->id)))
+      throw new \moodle_exception('invalidid', 'iassign');
+    if ($submission->userid != $USER->id)
+      require_capability('mod/iassign:evaluateiassign', $this->context);
+    return $submission;
+    }
+
 
   // / This method gets the content from comment and register it
   function add_comment () {
@@ -1493,28 +1515,20 @@ var exercises = [ '; // '
       }
     }
     
-    $content = $this->search_comment_submission($id_submission);
-    ob_end_clean();
-    header("Connection: close\r\n");
-    header("Content-Encoding: none\r\n");
-    header('Content-Type: text/html');
-    ob_start();
-    echo $this->search_comment_submission($id_submission);
+    $iassign_submission = $this->get_allowed_submission($id_submission);
 
-    $size = ob_get_length();
-    header("Content-Length: $size");
-    ob_end_flush();
+    // Answer the browser before sending the emails (it could take some time)
+    while (ob_get_level() > 0)
+      ob_end_clean();
+    $content = $this->search_comment_submission($id_submission);
+    header("Connection: close");
+    header("Content-Encoding: none");
+    header('Content-Type: text/html; charset=utf-8');
+    header("Content-Length: " . strlen($content));
+    echo $content;
     flush();
-    ob_end_clean();
 
     // Send email to users:
-    $iassign_submission = 
-      $DB->get_record("iassign_submission", 
-        array(
-              "id" => $id_submission
-            )
-      );
-    
     $this->send_alert_new_comment($submission_comment, $iassign_submission->userid);
   }
 
@@ -1608,6 +1622,9 @@ var exercises = [ '; // '
     // Who has to receive?
     $teachers = get_users_by_capability($this->context, 'mod/iassign:evaluateiassign');
     $userfrom = \core_user::get_noreply_user();
+    $mailfrom = clone $userfrom; // Moodle demands an user object as the sender
+    $mailfrom->firstname = $USER->firstname . " " . $USER->lastname . " (via " . $SITE->shortname . ")";
+    $mailfrom->lastname = '';
 
     if (has_capability('mod/iassign:evaluateiassign', $this->context, $USER->id)) { // a teacher has sent the comment:
 
@@ -1616,7 +1633,7 @@ var exercises = [ '; // '
         if ($teacher->id != $USER->id) {
           email_to_user(
             $teacher, 
-            $USER->firstname . " " . $USER->lastname . " (via " . $SITE->shortname . ")",
+            $mailfrom,
             $subject, 
             "", 
             $text, 
@@ -1649,7 +1666,7 @@ var exercises = [ '; // '
       $formated_text = str_replace("viewsubmission", "view", $text);
       email_to_user(
         $student, 
-        $USER->firstname . " " . $USER->lastname . " (via " . $SITE->shortname . ")",
+        $mailfrom,
         $subject, 
         "", 
         $formated_text, 
@@ -1687,7 +1704,7 @@ var exercises = [ '; // '
       foreach ($teachers as $teacher) {
         email_to_user(
           $teacher, 
-          $USER->firstname . " " . $USER->lastname . " (via " . $SITE->shortname . ")",
+          $mailfrom,
           $subject, 
           "", 
           $text, 
@@ -1747,6 +1764,8 @@ var exercises = [ '; // '
     $MA_POST_Info = optional_param('MA_POST_Info', NULL, PARAM_FORMAT);
     $MA_POST_SystemData = optional_param('MA_POST_SystemData', NULL, PARAM_FORMAT);
     $return_get_answer = optional_param('return_get_answer', 0, PARAM_INT);
+    // The iLM returns a value between 0 and 1 (negative means error): scale it to the grade defined to this exercise
+    $grade_student = max(0, min(1, $iLM_PARAM_RealGrade)) * $this->activity->get_activity()->grade;
     $msg = '';
 
     if ($this->activity->get_activity()->store_all_submissions == 1) {
@@ -1754,7 +1773,7 @@ var exercises = [ '; // '
       $newentry->iassign_statementid = $this->activity->get_activity()->id;
       $newentry->userid = $this->userid_iassign;
       $newentry->timecreated = time();
-      $newentry->grade = round($iLM_PARAM_RealGrade, 2);
+      $newentry->grade = round($grade_student, 2);
       $newentry->answer = $iLM_PARAM_ArchiveContent;
 
       $DB->insert_record("iassign_allsubmissions", $newentry);
@@ -1799,7 +1818,6 @@ var exercises = [ '; // '
           $this->write_solution = 1; //
 
           $status = 3;
-          $grade_student = $iLM_PARAM_RealGrade; // evaluated as correct solution submitted is assigned the note pattern of activity
 
           $msg = '<tr><td colspan=2>' . iassign_icons::insert('feedback_correct') . '<br>' . get_string('get_answer_correct', 'iassign') . '</td>';
 
@@ -1816,7 +1834,6 @@ var exercises = [ '; // '
         } else { // else if (intval($iLM_PARAM_ActivityEvaluation) == 1)
           // Wrong answer...: get_answer_incorrect
           $status = 2;
-          $grade_student = $iLM_PARAM_RealGrade; // evaluated as incorrect solution
           $msg = '<tr><td colspan=2>' . iassign_icons::insert('feedback_incorrect') . '<br>' . get_string('get_answer_incorrect', 'iassign') . '</td>';
 
           // log record
@@ -1854,7 +1871,6 @@ var exercises = [ '; // '
           }
       } else { // if ($iassign_ilm->evaluate == 1 && $this->activity->get_activity()->automatic_evaluate == 1)
         $status = 1;
-        $grade_student = $iLM_PARAM_RealGrade; // iLM not have automatic evaluator
 
         print '<tr><td colspan=2>' . iassign_icons::insert('post') . get_string('get_answer_post', 'iassign') . '</td>';
         print '<tr><td width=40% align=right>' . $return_last . '&nbsp;' . $link_return . '</td></tr>';
@@ -1892,7 +1908,7 @@ var exercises = [ '; // '
         $newentry->experiment = 1;
 
         if (!$newentry->id = $DB->insert_record("iassign_submission", $newentry)) {
-          print_error('error_insert', 'iassign');
+          throw new \moodle_exception('error_insert', 'iassign');
         } else {
           // Trigger module viewed event.
           $event = \mod_iassign\event\submission_created::create(array(
@@ -1915,7 +1931,7 @@ var exercises = [ '; // '
         $newentry->status = $status;
         $newentry->experiment = $iassign_submission->experiment + 1;
         if (!$DB->update_record("iassign_submission", $newentry)) {
-          print_error('error_update', 'iassign');
+          throw new \moodle_exception('error_update', 'iassign');
           //D depurar...
           //D $stringAux = "ia.class.php: ".$iLM_PARAM_ArchiveContent."<br/> ".utf8_encode($iLM_PARAM_ArchiveContent)."<br/>".utf8_encode(utf8_encode($iLM_PARAM_ArchiveContent))."<br/>";
           //D $fp = fopen("teste1.txt","w");
@@ -1942,7 +1958,7 @@ var exercises = [ '; // '
           $newentry->status = $status;
           $newentry->experiment = $iassign_submission->experiment + 1;
           if (!$DB->update_record("iassign_submission", $newentry))
-            print_error('error_update', 'iassign');
+            throw new \moodle_exception('error_update', 'iassign');
           else {
             $event = \mod_iassign\event\submission_updated::create(array(
               'objectid' => $this->iassign->id,
@@ -1980,10 +1996,11 @@ var exercises = [ '; // '
           print "<form name='formEnvio' method='post' action='$get_answer_overwrite' enctype='multipart/form-data'>";
           print "<p>" . get_string('last_iassign_correct', 'iassign') . "</p>";
           print "<p>" . get_string('update_iassign', 'iassign') . "</p>";
-          print "<input type='hidden' name='iLM_PARAM_ArchiveContent' value='$iLM_PARAM_ArchiveContent'/>
+          print "<input type='hidden' name='iLM_PARAM_ArchiveContent' value='" . s($iLM_PARAM_ArchiveContent) . "'/>
        <input type='hidden' name='iLM_PARAM_ActivityEvaluation' value='$iLM_PARAM_ActivityEvaluation'/>
-       <input type='hidden' name='MA_POST_Info' value='$MA_POST_Info'/>
-       <input type='hidden' name='MA_POST_SystemData' value='$MA_POST_SystemData'/>
+       <input type='hidden' name='iLM_PARAM_RealGrade' value='$iLM_PARAM_RealGrade'/>
+       <input type='hidden' name='MA_POST_Info' value='" . s($MA_POST_Info) . "'/>
+       <input type='hidden' name='MA_POST_SystemData' value='" . s($MA_POST_SystemData) . "'/>
        <input type='hidden' name='return_get_answer'/> ";
           print "<input type=button value='" . get_string('yes', 'iassign') . "' onClick = 'overwrite()'
       title='" . get_string('message_update_iassign', 'iassign') . "'/>&nbsp;&nbsp;";
@@ -2010,9 +2027,9 @@ var exercises = [ '; // '
   function export_file_answer () {
     global $DB;
 
-    $iassign_submission_id = optional_param('iassign_submission_id', NULL, PARAM_INT);
+    $iassign_submission_id = required_param('iassign_submission_id', PARAM_INT);
 
-    $iassign_submission = $DB->get_record("iassign_submission", array("id" => $iassign_submission_id));
+    $iassign_submission = $this->get_allowed_submission($iassign_submission_id);
     $iassign_statement = $DB->get_record("iassign_statement", array("id" => $iassign_submission->iassign_statementid));
     $name = iassign_utils::format_filename(strip_tags($iassign_statement->name));
 
@@ -2084,7 +2101,7 @@ var exercises = [ '; // '
 
     $zip_filename = $diretorio . 'package_iassign_' . $username . '-' . $iassign_block_name . '_' . $current_date . '.zip';
     if (!is_writable($diretorio)) { // send a highlighted message!
-      print_error('error_answer_export_dir', 'iassign'); // Error: the target directory has no permission! Please, send this message to the Moodle admin!
+      throw new \moodle_exception('error_answer_export_dir', 'iassign'); // Error: the target directory has no permission! Please, send this message to the Moodle admin!
       exit; // just in case
       }
     //MOOC 2014: $zip_filename = $CFG->dataroot . '/temp/ilm-' . iassign_utils::format_pathname($iassign_ilm->name . '-v' . $iassign_ilm->version) . '.ipz';
@@ -2115,7 +2132,7 @@ var exercises = [ '; // '
           $vet_student_content[] = $student_content;
           }
         else { // send a highlighted message!
-          print_error('error_answer_export_file', 'iassign'); // Error: fail to insert content to the file
+          throw new \moodle_exception('error_answer_export_file', 'iassign'); // Error: fail to insert content to the file
           exit; // just in case
           }
 	
@@ -2148,7 +2165,7 @@ var exercises = [ '; // '
 
     $newentry->teacher = $USER->id;
     if (!$DB->update_record('iassign_submission', $newentry))
-      print_error('error_update', 'iassign');
+      throw new \moodle_exception('error_update', 'iassign');
     else {
       // Trigger module viewed event.
       $event = \mod_iassign\event\submission_updated::create(array(
@@ -2174,7 +2191,7 @@ var exercises = [ '; // '
       $newentry->grade = optional_param('return_grade', 0, PARAM_INT);
       $newentry->teacher = $USER->id;
       if (!$DB->update_record('iassign_submission', $newentry))
-        print_error('error_update', 'iassign');
+        throw new \moodle_exception('error_update', 'iassign');
       else {
         // Trigger module viewed event.
         $event = \mod_iassign\event\submission_updated::create(array(
@@ -2261,7 +2278,7 @@ var exercises = [ '; // '
       $param->file = 0;
       $param->fileold = 0;
       $param->filename = "";
-      $param->grade = $iassign_data->grade;
+      $param->grade = ($iassign_data->grade > 0) ? $iassign_data->grade : 100; // with 0 the form would select 'no grade'
       $param->timemodified = time();
       $param->timecreated = time();
       $param->timeavailable = $iassign_data->timeavailable;
@@ -2312,7 +2329,7 @@ var exercises = [ '; // '
           $subdependency .= $this->search_dependency($iassign_statement_current->id, $iassign_statement_dependency);
 
           // to whom this exercise depends
-          foreach ($inter as $tmp)
+          foreach ($dependency as $tmp)
             $sub_subdependency .= $this->search_sub_dependency($tmp);
 
           $list_dependency = $subdependency . $sub_subdependency;
@@ -5093,7 +5110,7 @@ var exercises = [ '; // '
             $newentry->id = $message->id;
             $newentry->return_status = 1;
             if (!$DB->update_record('iassign_submission_comment', $newentry)) {
-                print_error('error_update', 'iassign');
+                throw new \moodle_exception('error_update', 'iassign');
               } // if (!$DB->update_record('iassign_submission_comment', $newentry))
           } // if ($message->receiver == $receiver)
         // Trigger module viewed event.
@@ -5275,7 +5292,7 @@ class activity {
 
     print $OUTPUT->header();
 
-    $output .= $OUTPUT->box_start();
+    $output = $OUTPUT->box_start();
     $output .= "<p>" . get_string('delete_activity', 'iassign') . "&nbsp;<strong>" . $this->activity->name . "</strong></p>";
     if ($iassign_submission_currents) {
       $output .= "<p>" . get_string('number_submissions', 'iassign') . "&nbsp;<strong>" . count($iassign_submission_currents) . "</strong></p>";
@@ -5323,12 +5340,12 @@ class activity {
     if (!empty($this->activity->id)) {
       $iassign_submission_currents = $DB->get_records("iassign_submission", array("iassign_statementid" => $this->activity->id));
       if ($iassign_submission_currents) {
-        if (has_capability('mod/iassign:deleteassignnull', $USER->context, $USER->id)) {
-            foreach ($iassign_submission_currents as $iassign_submission)
-                $DB->delete_records('iassign_submission_comment', array('iassign_submissionid' => $iassign_submission->id));
-            $delete_iassign_submission_currents = $DB->delete_records("iassign_submission ", array("iassign_statementid" => $this->activity->id));
-          } // if ($iassign_submission_currents)
-        }
+        // The same rule used in function 'delete(...)': only who has this capability can delete an activity with submissions
+        require_capability('mod/iassign:deleteiassignnotnull', $iassign->context);
+        foreach ($iassign_submission_currents as $iassign_submission)
+          $DB->delete_records('iassign_submission_comment', array('iassign_submissionid' => $iassign_submission->id));
+        $delete_iassign_submission_currents = $DB->delete_records("iassign_submission", array("iassign_statementid" => $this->activity->id));
+        } // if ($iassign_submission_currents)
 
       //$delete_iassign_statement_config = $DB->delete_records('iassign_statement_config', array('iassign_statementid' => $this->activity->id)); //MOOC 2016
 
@@ -5375,7 +5392,7 @@ class activity {
       $final_position_source = $final_position_target - 1;
       }
     else { // error:
-      print_error('error_update_move_iassign', 'iassign');
+      throw new \moodle_exception('error_update_move_iassign', 'iassign');
       exit;
       }
     $newentry = new stdClass(); // define a new object (activity) to receive only 2 fields: 'id' and 'position'
@@ -5385,13 +5402,13 @@ class activity {
     //D echo "mover: id=" . $iassign_target->id . ": de " . $iassign_target->position . " -> " . $final_position_target . "<br/>"; exit;
 
     if (!$DB->update_record('iassign_statement', $newentry)) { // modify 'position' of the activity with 'id'=$target
-      print_error('error_update_move_iassign', 'iassign');
+      throw new \moodle_exception('error_update_move_iassign', 'iassign');
       }
     else { // first update performed successfully
       $newentry->id = $iassign_target->id;
       $newentry->position = $final_position_target;
       if (!$DB->update_record('iassign_statement', $newentry))
-        print_error('error_update_move_iassign', 'iassign');
+        throw new \moodle_exception('error_update_move_iassign', 'iassign');
       }
     redirect($return);
     }
@@ -5404,7 +5421,7 @@ class activity {
     $newentry->id = $this->activity->id;
     $newentry->visible = $this->activity->visible == 0 ? 1 : 0;
     if (!$DB->update_record('iassign_statement', $newentry))
-      print_error('error_update_visible_iassign', 'iassign');
+      throw new \moodle_exception('error_update_visible_iassign', 'iassign');
     redirect($return);
     }
 
@@ -5487,7 +5504,7 @@ class activity {
 
       $updateentry->filesid = $newfile->get_itemid();
       if (!$DB->update_record("iassign_statement", $updateentry))
-        print_error('error_add', 'iassign');
+        throw new \moodle_exception('error_add', 'iassign');
 
       if ($param->type_iassign == 3)
         iassign::update_grade_iassign($param->iassignid);
@@ -5514,7 +5531,7 @@ class activity {
       return $id;
       }
     else
-      print_error('error_add', 'iassign');
+      throw new \moodle_exception('error_add', 'iassign');
     } // function new_iassign($param)
 
 
@@ -5672,7 +5689,7 @@ class activity {
     $newentry->show_answer = $param->show_answer;
 
     if (!$DB->update_record("iassign_statement", $newentry))
-      print_error('error_update', 'iassign');
+      throw new \moodle_exception('error_update', 'iassign');
 
     if ($param->type_iassign == 3) {
       iassign::update_grade_iassign($param->iassignid);
@@ -5909,7 +5926,7 @@ class ilm {
     $newentry->view = 1;
     $id_iLM_security = $DB->insert_record("iassign_security", $newentry);
     if (!$id_iLM_security) {
-      print_error('error_security', 'iassign'); // ./lib/setuplib.php: moodle_exception thrown
+      throw new \moodle_exception('error_security', 'iassign'); // ./lib/setuplib.php: moodle_exception thrown
       } // from (!$DB->insert_record("iassign_security", $newentry))
 
     return $id_iLM_security;
@@ -6201,7 +6218,7 @@ class ilm_settings {
             } else { // Error trying to open destination...
               // After the extraction error, also remove it from DEBUG
               unlink($destination);
-              print_error('error_add_ilm_zip', 'iassign');
+              throw new \moodle_exception('error_add_ilm_zip', 'iassign');
               }
 
             return $dir;
@@ -6393,7 +6410,7 @@ class ilm_settings {
     $newentry->enable = $visible;
 
     if (!$DB->update_record("iassign_ilm", $newentry))
-      error(get_string('error_edit_ilm', 'iassign'));
+      throw new \moodle_exception('error_edit_ilm', 'iassign');
     }
 
 
@@ -6435,13 +6452,13 @@ class ilm_settings {
     $iassign_ilm_default->enable = 1;
 
     if (!$DB->update_record("iassign_ilm", $iassign_ilm_default)) {
-      print_error('error_edit_ilm', 'iassign');
+      throw new \moodle_exception('error_edit_ilm', 'iassign');
       }
 
     $inserted = $DB->insert_record("iassign_ilm", $iassign_ilm);
     if (!$inserted) {
       $msg_error = get_string('error_add_ilm', 'iassign') . "<br/>In default_ilm(" . $ilm_id . ")<br/>\n";
-      print_error($msg_error);
+      throw new \moodle_exception($msg_error);
       //xx print_error('error_add_ilm', 'iassign');
       }
 
@@ -6768,7 +6785,7 @@ class ilm_settings {
 
       if (empty($file_jar)) {
         $msg_error = get_string('error_add_ilm', 'iassign') . "<br/>In upgrade_ilm(" . $ilm_id . ")<br/>\n";
-        print_error($msg_error);
+        throw new \moodle_exception($msg_error);
         //xx print_error('error_add_ilm', 'iassign');
         }
       else {
@@ -6893,7 +6910,7 @@ class ilm_settings {
     $newentry->visible = $visible;
 
     if (!$DB->update_record("iassign_ilm_config", $newentry))
-      error(get_string('error_edit_param', 'iassign'));
+      throw new \moodle_exception('error_edit_param', 'iassign');
     }
 
 
@@ -6917,7 +6934,7 @@ class ilm_settings {
 
     $newentry->id = $DB->insert_record("iassign_ilm_config", $newentry);
     if (!$newentry->id) {
-      print_error('error_add_param', 'iassign');
+      throw new \moodle_exception('error_add_param', 'iassign');
       }
     }
 
@@ -6944,7 +6961,7 @@ class ilm_settings {
     $updentry->visible = $param->visible;
 
     if (!$DB->update_record("iassign_ilm_config", $updentry)) {
-      error(get_string('error_edit_param', 'iassign'));
+      throw new \moodle_exception('error_edit_param', 'iassign');
       }
     }
 
@@ -6969,7 +6986,7 @@ class ilm_settings {
 
     $newentry->id = $DB->insert_record("iassign_ilm_config", $newentry);
     if (!$newentry->id) {
-      print_error('error_add_param', 'iassign');
+      throw new \moodle_exception('error_add_param', 'iassign');
       }
     }
 
@@ -6980,7 +6997,7 @@ class ilm_settings {
     global $DB;
 
     if (!$DB->delete_records("iassign_ilm_config", array('id' => $param_id))) {
-      print_error('error_delete_param', 'iassign');
+      throw new \moodle_exception('error_delete_param', 'iassign');
       }
     }
 
@@ -8205,6 +8222,7 @@ class ilm_manager {
       var yPosition = 0;
 
       element=document.getElementById('new_file');
+      if (!element) return; // there is no recently created file
 
       while(element) {
           xPosition += (element.offsetLeft - element.scrollLeft + element.clientLeft);
@@ -8433,6 +8451,7 @@ class ilm_manager {
       var yPosition = 0;
 
       element=document.getElementById('new_file');
+      if (!element) return; // there is no recently created file
 
       while(element) {
           xPosition += (element.offsetLeft - element.scrollLeft + element.clientLeft);
@@ -8914,7 +8933,7 @@ class iassign_log {
       $newentry->java = $browser['javaapplets'];
       }
     if (!$newentry->id = $DB->insert_record("iassign_log", $newentry))
-      print_error('error_add_log', 'iassign');
+      throw new \moodle_exception('error_add_log', 'iassign');
     } // static function add_log($action, $information = "", $cmid = 0, $ilmid = 0)
 
   } // class iassign_log

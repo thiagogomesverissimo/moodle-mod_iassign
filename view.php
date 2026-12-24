@@ -69,32 +69,32 @@ if ($id) {
   // ./lib/datalib.php : function get_coursemodule_from_id($modulename, $cmid, $courseid=0, $sectionnum=false, $strictness=IGNORE_MISSING): returns 'course_modules.*' and 'modules.name'
   $cm = get_coursemodule_from_id('iassign', $id);
   if (!$cm) { // Moodle function 'get_coursemodule_from_id(...)' returns the object from table '*_iassign_statement'
-    print_error('invalidcoursemodule');
+    throw new \moodle_exception('invalidcoursemodule');
     }
 
   $iassign = $DB->get_record("iassign", array("id" => $cm->instance));
   if (!$iassign) { // 'course_modules.instance = iassign.id'
-    print_error('invalidid', 'iassign');
+    throw new \moodle_exception('invalidid', 'iassign');
     }
 
   $course = $DB->get_record("course", array("id" => $iassign->course));
   if (!$course) {
-    print_error('coursemisconf', 'iassign');
+    throw new \moodle_exception('coursemisconf', 'iassign');
     }
   $mood_url->param('id', $id);
   }
 else {
   $iassign = $DB->get_record("iassign", array("id" => $a));
   if (!$iassign) {
-    print_error('invalidid', 'iassign');
+    throw new \moodle_exception('invalidid', 'iassign');
     }
   $course = $DB->get_record("course", array("id" => $iassign->course));
   if (!$course) {
-    print_error('coursemisconf', 'iassign');
+    throw new \moodle_exception('coursemisconf', 'iassign');
     }
   $cm = get_coursemodule_from_instance("iassign", $iassign->id, $course->id);
   if (!$cm) {
-    print_error('invalidcoursemodule');
+    throw new \moodle_exception('invalidcoursemodule');
     }
   $mood_url->param('a', $a);
   }

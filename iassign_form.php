@@ -236,7 +236,7 @@ class mod_iassign_form extends moodleform {
     $type_iassign[2] = get_string('test', 'iassign');
     $type_iassign[3] = get_string('exercise', 'iassign');
 
-    $mform->addElement('select', 'type_iassign', get_string('choose_type_activity', 'iassign'), $type_iassign, array('onChange' => 'config_type(this.value);'));
+    $mform->addElement('select', 'type_iassign', get_string('choose_type_activity', 'iassign'), $type_iassign, array('onChange' => "config_ilm(document.forms['mform1'].iassign_ilmid.value);"));
     $mform->setDefault('type_iassign', 3); // default type_iassign = 3
     $mform->addHelpButton('type_iassign', 'helptypeiassign', 'iassign');
     //-------------------------------------------------------------------------------
@@ -325,11 +325,11 @@ class mod_iassign_form extends moodleform {
     if (isset($this->_customdata['iassign_ilmid'])) { // if it is first acces, define 'iassign_ilmid'
       // It is defined in "locallib.php:add_edit_iassign()": $mform = new mod_iassign_form(null, array('id'=>'mform1', 'iassign_ilmid'=>$param->iassign_ilmid));
       $iassign_ilmid = $this->_customdata['iassign_ilmid'];
-      $code_javascript .= ' <script>  document.forms[0].iassign_ilmid.value = ' . $iassign_ilmid . '</script>' . "\n";
+      $code_javascript .= ' <script>  document.forms["mform1"].iassign_ilmid.value = ' . $iassign_ilmid . '</script>' . "\n";
       }
     else
     if ($result_recent && isset($result_recent->iassign_ilmid)) { // try the last iLM used...
-      $code_javascript .= ' <script>  document.forms[0].iassign_ilmid.value = ' . $result_recent->iassign_ilmid . '</script>' . "\n";
+      $code_javascript .= ' <script>  document.forms["mform1"].iassign_ilmid.value = ' . $result_recent->iassign_ilmid . '</script>' . "\n";
       }
 
 
