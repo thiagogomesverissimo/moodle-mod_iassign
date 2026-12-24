@@ -330,6 +330,12 @@ class mod_iassign_form extends moodleform {
     $ilm_select = $mform->addElement('selectgroups', 'iassign_ilmid', get_string('choose_iLM', 'iassign'), $selectElems);
     $mform->addHelpButton('iassign_ilmid', 'choose_iLM', 'iassign');
 
+    // Form sent, but with errors (e.g. required field): keep the iLM chosen by the user
+    $submitted_ilmid = optional_param('iassign_ilmid', 0, PARAM_INT);
+    if ($submitted_ilmid && isset($ilms[$submitted_ilmid])) {
+      $code_javascript .= ' <script>  document.forms["mform1"].iassign_ilmid.value = ' . $submitted_ilmid . '</script>' . "\n";
+      }
+    else
     if ($current_ilmid) { // editing: keep the iLM (and its version) of the exercise
       // It is defined in "locallib.php:add_edit_iassign()"
       $iassign_ilmid = $current_ilmid;
