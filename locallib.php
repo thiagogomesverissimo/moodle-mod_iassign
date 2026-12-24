@@ -6742,15 +6742,11 @@ class ilm_settings {
 
     $iassign_ilm = $DB->get_record('iassign_ilm', array('id' => $ilm_id));
 
-    $upgrade_file = $iassign_ilm->url . 'ilm-upgrade_' . strtolower($iassign_ilm->name) . '.xml';
-
-    $update_xml = @simplexml_load_file($upgrade_file, null, LIBXML_NOCDATA);
-
-    $result = file_put_contents($CFG->dataroot . '/temp/' . $update_xml->file, fopen($iassign_ilm->url . $update_xml->file, 'r'));
-
-    if (!$result)
-      print_error('error_upgrade_ilm', 'iassign');
-    else {
+    // Remote iLM upgrade disabled: this fetched an upgrade package over HTTP from the
+    // iLM tool's external server (now unavailable), which could hang Moodle. To update
+    // an iLM, import the new version manually ("New version").
+    throw new \moodle_exception('error_upgrade_ilm', 'iassign');
+    if (true) {
       $zip_filename = $CFG->dataroot . '/temp/' . $update_xml->file;
       $extension = explode(".", $zip_filename);
       if ($extension[count($extension) - 1] != 'ipz') {

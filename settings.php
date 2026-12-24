@@ -137,15 +137,10 @@ if ($action == 'view') {
         //R   }
         }
 
+      // iLM upgrade check removed: it did a synchronous HTTP request to the iLM tool's
+      // external server (ilm-upgrade_*.xml), which could hang the admin page. The iLM
+      // version/description already lives in the {iassign_ilm} table.
       $link_upgrade = "";
-      $upgrade_file = $ilm->url . 'ilm-upgrade_' . strtolower($ilm->name) . '.xml';
-      if ($upgrade_xml = @simplexml_load_file($upgrade_file, null, LIBXML_NOCDATA)) {
-        $upgrade_version = floatval(preg_replace('/[^0-9]+/', '', $upgrade_xml->version));
-        if ($ilm_version < $upgrade_version) {
-          $url_upgrade = new moodle_url('/admin/settings.php', array('section' => 'modsettingiassign', 'action' => 'confirm_upgrade', 'ilm_id' => $ilm->id));
-          $link_upgrade = $OUTPUT->action_link($url_upgrade, iassign_icons::insert('upgrade_ilm', $upgrade_xml->version));
-          }
-        }
 
       // Get field '*_iassign_ilm.description' that has the JSON text format: "{"pt_br":"...","en":"..." ...}"
       // locallib.php: class iassign_language : get text from JSON {"en":"...","pt":"..."}
@@ -176,16 +171,9 @@ else if ($action == 'confirm_upgrade') {
 
   $ilm = $DB->get_record('iassign_ilm', array('id' => $ilm_id));
 
-  $upgrade_file = $ilm->url . 'ilm-upgrade_' . strtolower($ilm->name) . '.xml';
-
-  $upgrade_xml = @simplexml_load_file($upgrade_file, null, LIBXML_NOCDATA);
-
-  $lang = current_language();
-
-  if (array_key_exists($lang, $upgrade_xml->description))
-    $description = $upgrade_xml->description->$lang;
-  else
-    $description = $upgrade_xml->description->en;
+  // Description read from the local {iassign_ilm} record (JSON), not from a remote XML.
+  $description_obj = iassign_language::get_description_lang(current_language(), $ilm->description);
+  $description = is_object($description_obj) ? $description_obj->text : $description_obj;
 
 
   $str .= '<table id="outlinetable" class="generaltable boxaligncenter" width="100%">' . chr(13);
