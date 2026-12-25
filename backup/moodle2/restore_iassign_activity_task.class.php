@@ -50,7 +50,8 @@ class restore_iassign_activity_task extends restore_activity_task {
   static public function define_decode_contents () {
     $contents = array();
 
-    $contents[] = new restore_decode_content('iassign', array('name'), 'iassign');
+    $contents[] = new restore_decode_content('iassign', array('name', 'intro'), 'iassign');
+    $contents[] = new restore_decode_content('iassign_statement', array('proposition'), 'iassign_statement');
 
     return $contents;
   }
@@ -64,7 +65,7 @@ class restore_iassign_activity_task extends restore_activity_task {
     $rules = array();
 
     $rules[] = new restore_decode_rule('IASSIGNVIEWBYID', '/mod/iassign/view.php?id=$1', 'course_module');
-    $rules[] = new restore_decode_rule('IASSIGNINDEX', '/mod/iassign/index.php?id=$1', 'course_module');
+    $rules[] = new restore_decode_rule('IASSIGNINDEX', '/mod/iassign/index.php?id=$1', 'course');
 
     return $rules;
   }

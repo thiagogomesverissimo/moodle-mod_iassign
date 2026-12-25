@@ -6,7 +6,7 @@
     "homepage": "https://github.com/thiagogomesverissimo/moodle-mod_iassign",
     "require": {
         "moodle/composer-installer": "*",
-        "moodle/moodle": "^5.3"
+        "moodle/moodle": "^4.4 || ^5.0"
     },
     "extra": {
         "installer-name": "iassign"

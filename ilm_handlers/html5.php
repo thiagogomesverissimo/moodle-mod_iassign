@@ -134,7 +134,7 @@ class html5 implements ilm_handle {
           $paramsStr .= "&lang=" . $lang; // get the language defined in Moodle
           $parameters = ' style="width: ' . $iassign_ilm_width . 'px; height: ' . $iassign_ilm_height . 'px;" ';
 
-          $html .= '<iframe frameborder="0" name="iLM" id="iLM" src="' . $iassign_ilm->file_jar . $iassign_ilm->file_class . $paramsStr . '" ' . $parameters . '>' . "\n";
+          $html .= '<iframe frameborder="0" name="iLM" id="iLM" src="' . ilm_settings::ilm_path($iassign_ilm) . $iassign_ilm->file_class . $paramsStr . '" ' . $parameters . '>' . "\n";
           $html .= '</iframe>' . "\n";
 
         } // if (!empty($file_url))

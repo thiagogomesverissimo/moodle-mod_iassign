@@ -62,6 +62,8 @@ class restore_iassign_activity_structure_step extends restore_activity_structure
     $data = (object) $data;
     $oldid = $data->id;
     $data->course = $this->get_courseid();
+    $data->timeavailable = $this->apply_date_offset($data->timeavailable);
+    $data->timedue = $this->apply_date_offset($data->timedue);
     $newitemid = $DB->insert_record('iassign', $data);
     $this->apply_activity_instance($newitemid);
   }
@@ -77,9 +79,50 @@ class restore_iassign_activity_structure_step extends restore_activity_structure
     $data = (object) $data;
     $oldid = $data->id;
     $data->iassignid = $this->get_new_parentid('iassign');
+    $data->timeavailable = $this->apply_date_offset($data->timeavailable);
+    $data->timedue = $this->apply_date_offset($data->timedue);
+
+    // In another Moodle the iLM has a different id: find it by its name and version (when the backup has them)
+    if (!empty($data->ilm_name)) {
+      $ilmid = $this->find_ilm($data);
+      if (!$ilmid)
+        $this->log('iassign: iLM ' . $data->ilm_name . ' ' . $data->version . ' is not installed, exercise "' . $data->name . '"', backup::LOG_WARNING);
+      $data->iassign_ilmid = $ilmid;
+    }
+
     $newitemid = $DB->insert_record('iassign_statement', $data);
     $this->set_mapping('iassign_statement', $oldid, $newitemid, true); // Has related fileareas
-    activity::add_calendar($newitemid);
+
+    // The events in the backup are restored by Moodle itself (calendar.xml): do not duplicate them
+    if (!$this->task->get_setting_value('calendarevents'))
+      activity::add_calendar($newitemid);
+  }
+
+  /**
+   * Find the installed iLM that corresponds to the one used by the exercise in the original Moodle.
+   * Preference: same version; the oldest one newer than the original; the newest one.
+   * @param object $data The exercise data, with the iLM fields: ilm_name, version, type, extension
+   * @return int The id of the iLM, 0 if there is none
+   */
+  protected function find_ilm ($data) {
+    global $DB;
+
+    $newer = null;
+    $newest = null;
+    foreach ($DB->get_records('iassign_ilm') as $ilm) {
+      if (strcasecmp($ilm->name, $data->ilm_name) != 0)
+        continue;
+      if ($ilm->version == $data->version)
+        return $ilm->id;
+      if (!$ilm->enable || strcasecmp($ilm->type, $data->type) != 0)
+        continue;
+      if (version_compare($ilm->version, $data->version, '>') && (!$newer || version_compare($ilm->version, $newer->version, '<')))
+        $newer = $ilm;
+      if (!$newest || version_compare($ilm->version, $newest->version, '>'))
+        $newest = $ilm;
+    }
+    $ilm = $newer ?: $newest;
+    return $ilm ? $ilm->id : 0;
   }
 
   /**
@@ -119,6 +162,8 @@ class restore_iassign_activity_structure_step extends restore_activity_structure
   protected function after_execute () {
     global $CFG, $DB;
 
+    $this->add_related_files('mod_iassign', 'intro', null);
+
     // The 'itemid' of the exercise file is the id of its 'iassign_statement'
     $this->add_related_files('mod_iassign', 'exercise', 'iassign_statement');
 
@@ -138,7 +183,7 @@ class restore_iassign_activity_structure_step extends restore_activity_structure
       }
       $iassign_statement->dependency = ($dependency == '') ? 0 : $dependency;
 
-      // In another Moodle the iLM could have a different id: find it by the file extension
+      // Old backups do not have the iLM name: verify it by the file extension
       $files = $fs->get_area_files($contextid, 'mod_iassign', 'exercise', $iassign_statement->id, 'id', false);
       if ($files) {
         $extension = strtolower(pathinfo(reset($files)->get_filename(), PATHINFO_EXTENSION));
@@ -150,6 +195,8 @@ class restore_iassign_activity_structure_step extends restore_activity_structure
           }
         }
       }
+      else
+        $this->log('iassign: the backup has no file for the exercise "' . $iassign_statement->name . '"', backup::LOG_WARNING);
       $DB->update_record('iassign_statement', $iassign_statement);
     }
   }

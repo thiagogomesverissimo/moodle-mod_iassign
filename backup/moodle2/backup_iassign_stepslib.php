@@ -72,7 +72,13 @@ class backup_iassign_activity_structure_step extends backup_activity_structure_s
       'automatic_evaluate',
       'show_answer',
       'store_all_submissions',
-      'filesid'));
+      'filesid',
+      // From 'iassign_ilm': the iLM id is different in another Moodle, the restore uses these fields to find it
+      'ilm_name',
+      'version',
+      'type',
+      'extension',
+      'url'));
 
     $iassign_submissions = new backup_nested_element('iassign_submissions');
 
@@ -81,6 +87,7 @@ class backup_iassign_activity_structure_step extends backup_activity_structure_s
       'timecreated',
       'timemodified',
       'grade',
+      'previous_grade',
       'teacher',
       'answer',
       'experiment',
@@ -110,9 +117,10 @@ class backup_iassign_activity_structure_step extends backup_activity_structure_s
     $iassign->set_source_table('iassign', array('id' => backup::VAR_ACTIVITYID));
 
     $statement->set_source_sql('
-            SELECT *
-              FROM {iassign_statement}
-             WHERE iassignid = ?', array(backup::VAR_PARENTID));
+            SELECT ias.*, ilm.name AS ilm_name, ilm.version, ilm.type, ilm.extension, ilm.url
+              FROM {iassign_statement} ias
+         LEFT JOIN {iassign_ilm} ilm ON ilm.id = ias.iassign_ilmid
+             WHERE ias.iassignid = ?', array(backup::VAR_PARENTID));
 
     if($userinfo) {
       $iassign_submission->set_source_table('iassign_submission', array('iassign_statementid' => backup::VAR_PARENTID));
@@ -126,7 +134,8 @@ class backup_iassign_activity_structure_step extends backup_activity_structure_s
     $iassign_submission_comment->annotate_ids('user', 'comment_authorid');
 
     // Define file annotations
-    $iassign->annotate_files('mod_iassign', 'exercise', null); // This file area hasn't itemid
+    $iassign->annotate_files('mod_iassign', 'intro', null); // This file area hasn't itemid
+    $iassign->annotate_files('mod_iassign', 'exercise', null); // All the exercises: the itemid is the 'iassign_statement' id
 
     return $this->prepare_activity_structure($iassign);
   }

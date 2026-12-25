@@ -948,7 +948,7 @@ class iassign {
         {
           "exerciseid": "' . $exercise->id . '",
           "grade": ' . $exercise->grade . ',
-          "ilm": "' . $CFG->wwwroot . '/mod/iassign/' . $iassign_ilm->file_jar . $iassign_ilm->file_class . '",
+          "ilm": "' . $CFG->wwwroot . '/mod/iassign/' . ilm_settings::ilm_path($iassign_ilm) . $iassign_ilm->file_class . '",
           "submited": ['; // "
 
       $params_temp = array('iassign_statementid' => $exercise->id);
@@ -1298,7 +1298,7 @@ var exercises = [ '; // '
 
     foreach ($exercises_list as $exercise) {
       $iassign_ilm = $DB->get_record("iassign_ilm", array("id" => $exercise->iassign_ilmid));
-      print "'" . $CFG->wwwroot . "/mod/iassign/" . $iassign_ilm->file_jar . "/" . $iassign_ilm->file_class . "',";
+      print "'" . $CFG->wwwroot . "/mod/iassign/" . ilm_settings::ilm_path($iassign_ilm) . "/" . $iassign_ilm->file_class . "',";
       }
 
     print ']';
@@ -5943,6 +5943,28 @@ class ilm_settings {
     $retorno = $typec::build_ilm_tags($ilm_id, $options); // In 'ilm_handlers/html5.php' or 'ilm_handlers/java.php'
     return $retorno;
     } // static function build_ilm_tags($ilm_id, $options = array())
+
+
+  /// Function to get the directory of an HTML5 iLM.
+  //  The directory of an old version could be missing (it is not in the current package of iAssign): then use the newest
+  //  version available of the same iLM, so the exercises created with the old version continue working.
+  //  @param object $iassign_ilm Record of 'iassign_ilm'
+  //  @return string Return the path from './mod/iassign/'
+  static function ilm_path ($iassign_ilm) {
+    global $CFG, $DB;
+
+    $base = $CFG->dirroot . '/mod/iassign/';
+    if (file_exists($base . $iassign_ilm->file_jar . '/' . $iassign_ilm->file_class))
+      return $iassign_ilm->file_jar;
+
+    $newest = null;
+    foreach ($DB->get_records('iassign_ilm', array('name' => $iassign_ilm->name, 'type' => $iassign_ilm->type, 'enable' => 1)) as $ilm) {
+      if ($ilm->file_class == $iassign_ilm->file_class && file_exists($base . $ilm->file_jar . '/' . $ilm->file_class)
+        && (!$newest || version_compare($ilm->version, $newest->version, '>')))
+        $newest = $ilm;
+      }
+    return $newest ? $newest->file_jar : $iassign_ilm->file_jar;
+    }
 
 
   /// Function for get modified date of iLM file
