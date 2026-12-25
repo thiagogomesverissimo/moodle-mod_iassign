@@ -69,7 +69,7 @@ class ilm_manager_form extends moodleform {
 
     if ($from == 'block' || $from == 'tinymce') {
       // Search iMA registered in the database
-      $ilms = $DB->get_records('iassign_ilm', array('enable' => 1));
+      $ilms = iassign_newest_ilms($DB->get_records('iassign_ilm', array('enable' => 1)));
       $applets = array();
       foreach ($ilms as $ilm)
         $applets[$ilm->id] = $ilm->name . ' ' . $ilm->version;

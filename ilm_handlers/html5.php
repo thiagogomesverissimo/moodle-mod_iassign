@@ -346,8 +346,11 @@ class html5 implements ilm_handle {
     //D alert('./mod/iassign/ilm_handlers/html5.php: 1 window.frames[0].getAnswer()=' + window.frames[0].getAnswer()); //
     //D </script>\n";
 
+    // First access (nothing submitted yet): the learner must be able to submit, even if the iLM does not allow to edit a previous answer
+    $first_answer = $_GET['action'] == 'view' && empty($student_answer);
+
     if (!isguestuser() && $iassign_statement_activity_item->type_iassign != 1
-    && ($ilm->editingbehavior == 1 || ($ilm->editingbehavior == 0 && !in_array($_GET['action'], array('viewsubmission', 'view'))))) {
+    && ($ilm->editingbehavior == 1 || $first_answer || ($ilm->editingbehavior == 0 && !in_array($_GET['action'], array('viewsubmission', 'view'))))) {
 
       $iassign .= " <input type='hidden' name='iLM_PARAM_ArchiveContent' value=''>\n";
       $iassign .= " <input type='hidden' name='iLM_PARAM_ActivityEvaluation' value=''>\n";

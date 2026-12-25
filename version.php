@@ -89,7 +89,7 @@ defined('MOODLE_INTERNAL') || die();
 // v 1.1 2016/02/13 (2.1.88 2016021300)
 // v 1.0 2012/10/16
 $plugin->component = 'mod_iassign';  // Full name of the plugin (used for diagnostics)
-$plugin->release = '1.0.6'; // Human-readable version name
+$plugin->release = '1.0.10'; // Human-readable version name
 $plugin->version = 2026122500;       // The current module version (Date: YYYYMMDDXX)
 $plugin->requires = 2024042200;      // Requires Moodle 4.4 or newer
 $plugin->supported = [404, 503]; // Suporta do Moodle 4.4 ao 5.3

@@ -78,6 +78,7 @@ class mod_iassign_form extends moodleform {
       if ($current_ilm)
         $all_ilm[$current_ilmid] = $current_ilm;
       }
+    $all_ilm = iassign_newest_ilms($all_ilm, $current_ilmid); // never list two versions of the same iLM
     $iassigns = $DB->get_records('iassign_statement', array('iassignid' => $COURSE->iassignid));
 
     if ($all_ilm) {
@@ -329,20 +330,33 @@ class mod_iassign_form extends moodleform {
     $ilm_select = $mform->addElement('selectgroups', 'iassign_ilmid', get_string('choose_iLM', 'iassign'), $selectElems);
     $mform->addHelpButton('iassign_ilmid', 'choose_iLM', 'iassign');
 
+    // Form sent, but with errors (e.g. required field): keep the iLM chosen by the user
+    $submitted_ilmid = optional_param('iassign_ilmid', 0, PARAM_INT);
+    if ($submitted_ilmid && isset($ilms[$submitted_ilmid])) {
+      $code_javascript .= ' <script>  document.forms["mform1"].iassign_ilmid.value = ' . $submitted_ilmid . '</script>' . "\n";
+      }
+    else
     if ($current_ilmid) { // editing: keep the iLM (and its version) of the exercise
       // It is defined in "locallib.php:add_edit_iassign()"
       $iassign_ilmid = $current_ilmid;
       $code_javascript .= ' <script>  document.forms["mform1"].iassign_ilmid.value = ' . $iassign_ilmid . '</script>' . "\n";
       }
     else
-    if ($ilms) { // new exercise: try the last iLM used (otherwise the first one), in its newest version
+    if ($ilms) { // new exercise: try the last iLM used (otherwise the first one); '$ilms' has only the newest versions
       if ($result_recent && isset($ilms[$result_recent->iassign_ilmid]))
         $default_ilm = $ilms[$result_recent->iassign_ilmid];
-      else
+      else {
         $default_ilm = reset($ilms);
-      foreach ($ilms as $ilm) {
-        if ($ilm->name == $default_ilm->name && $ilm->type == $default_ilm->type && version_compare($ilm->version, $default_ilm->version, '>'))
-          $default_ilm = $ilm;
+        // The last iLM used could be a previous version, not listed: use the newest version of the same iLM
+        $recent_ilm = $result_recent ? $DB->get_record('iassign_ilm', array('id' => $result_recent->iassign_ilmid)) : false;
+        if ($recent_ilm) {
+          foreach ($ilms as $ilm) {
+            if ($ilm->name == $recent_ilm->name && $ilm->type == $recent_ilm->type) {
+              $default_ilm = $ilm;
+              break;
+              }
+            }
+          }
         }
       $code_javascript .= ' <script>  document.forms["mform1"].iassign_ilmid.value = ' . $default_ilm->id . '</script>' . "\n";
       }

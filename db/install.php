@@ -64,23 +64,23 @@ function xmldb_iassign_install () {
       }
 
     $records = array(
-      array_combine( // iVProg 1.0.20200121 - HTML5
+      array_combine( // iVProg 1.0.20200121 - HTML5 (hidden to new exercises)
         array('name', 'url', 'version', 'type', 'description',
               'extension', 'file_jar', 'file_class', 'width', 'height',
               'enable', 'evaluate', 'reevaluate', 'timemodified', 'author', 'timecreated',
               'editingbehavior', 'submissionbehavior', 'action_buttons'),
         array('iVProg', 'http://www.usp.br/line/ivprog/', '1.0.20200121', 'HTML5', '{"en":"Visual Interactive Programming on the Internet (HTML)","pt_br":"Programação visual interativa na Internet"}',
               'ivph', 'ilm/iVProg/1.0.20200221/ivprog/', 'index.html', 800, 600,
-              1, 1, 1, time(), $USER->id, time(),
+              0, 1, 1, time(), $USER->id, time(),
               1, 0, 1)),
-      array_combine( // iHanoi 1.0.20200803 - HTML5
+      array_combine( // iHanoi 1.0.20200803 - HTML5 (hidden to new exercises)
         array('name', 'url', 'version', 'type', 'description',
               'extension', 'file_jar', 'file_class', 'width', 'height',
               'enable', 'evaluate', 'reevaluate', 'timemodified', 'author', 'timecreated',
               'editingbehavior', 'submissionbehavior', 'action_buttons'),
         array('iHanoi', 'http://www.matematica.br/ihanoi', '1.0.20200803', 'HTML5', '{"en":"interactive Tower os Hanoi (by LInE)", "pt_br":"Torres de Hanói (do LInE)"}',
               'ihn', 'ilm/iHanoi/1.0.20200803/ihanoi/', 'index.html', 1100, 500,
-              1, 1, 1, time(), $USER->id, time(),
+              0, 1, 1, time(), $USER->id, time(),
               0, 0, 1)),
       array_combine( // iFractions 0.1.20200221 - HTML5
         array('name', 'url', 'version', 'type', 'description',
@@ -117,7 +117,16 @@ function xmldb_iassign_install () {
         array('iVProg', 'http://www.usp.br/line/ivprog/', '4.4.4', 'HTML5', '{"en":"Visual Interactive Programming on the Internet (HTML)","pt_br":"Programação visual interativa na Internet"}',
               'ivph', 'ilm/iVProg/4.4.4/ivprog/', 'index.html', 800, 600,
               1, 1, 1, time(), $USER->id, time(),
-              1, 0, 1))
+              1, 0, 1)),
+      array_combine( // iHanoi 1.7.1 - HTML5 (newest version; without automatic re-evaluation, not implemented by this iLM)
+        array('name', 'url', 'version', 'type', 'description',
+              'extension', 'file_jar', 'file_class', 'width', 'height',
+              'enable', 'evaluate', 'reevaluate', 'timemodified', 'author', 'timecreated',
+              'editingbehavior', 'submissionbehavior', 'action_buttons'),
+        array('iHanoi', 'http://www.matematica.br/ihanoi', '1.7.1', 'HTML5', '{"en":"interactive Tower os Hanoi (by LInE)", "pt_br":"Torres de Hanói (do LInE)"}',
+              'ihn', 'ilm/iHanoi/1.7.1/ihanoi/', 'index.html', 1140, 560,
+              1, 1, 0, time(), $USER->id, time(),
+              0, 0, 1))
       );
 
     $strInstalled_iLM = "";
