@@ -185,6 +185,16 @@ class restore_iassign_activity_structure_step extends restore_activity_structure
 
       // Old backups do not have the iLM name: verify it by the file extension
       $files = $fs->get_area_files($contextid, 'mod_iassign', 'exercise', $iassign_statement->id, 'id', false);
+
+      // Before 2020120500 the 'itemid' of the exercise file was the field 'file', not the id of its 'iassign_statement'.
+      // Only if there is no file yet; if 'file' is the id of another exercise of this activity, the file belongs to that one.
+      $olditemid = (int) $iassign_statement->file;
+      if (!$files && $olditemid && !$this->get_mappingid('iassign_statement', $olditemid)) {
+        $this->set_mapping('iassign_statement_file', $olditemid, $iassign_statement->id, true);
+        $this->add_related_files('mod_iassign', 'exercise', 'iassign_statement_file', null, $olditemid);
+        $files = $fs->get_area_files($contextid, 'mod_iassign', 'exercise', $iassign_statement->id, 'id', false);
+      }
+
       if ($files) {
         $extension = strtolower(pathinfo(reset($files)->get_filename(), PATHINFO_EXTENSION));
         $current = $DB->get_record('iassign_ilm', array('id' => $iassign_statement->iassign_ilmid));
